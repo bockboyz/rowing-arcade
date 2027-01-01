@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Q1S Kids Arcade 3D — Third-Person View</title>
+  <title>Q1S Kids Arcade 3D — Themed Landscapes</title>
   <style>
     :root {
       --bg: #070d1f;
@@ -146,7 +146,7 @@
 
   <header>
     <div class="brand">
-      <span>🚣 Q1S 3D CHASE</span>
+      <span>🚣 Q1S 3D ARCADE</span>
       <span id="status">Offline</span>
     </div>
     <div class="controls">
@@ -260,7 +260,7 @@
       { id: 'river',   emoji: '🛶', title: 'River Dash',    desc: 'Steer down 3D rapids' },
       { id: 'dragon',  emoji: '🐉', title: 'Dragon Race',   desc: '3D chase lane sprint' },
       { id: 'balloon', emoji: '🎈', title: 'Balloon Pop',   desc: 'Power lifts to the sky' },
-      { id: 'tug',     emoji: '🤖', title: 'Power Tug',     desc: '3D arena tug-of-war' },
+      { id: 'tug',     emoji: '🤖', title: 'Power Tug',     desc: '3D park tug-of-war' },
       { id: 'rocket',  emoji: '🚀', title: 'Rocket Launch', desc: 'Warp into 3D space' },
       { id: 'sub',     emoji: '🟡', title: 'Submarine Dive',desc: 'Dive through 3D hoops' },
       { id: 'plane',   emoji: '✈️', title: 'Sky Pilot',     desc: 'Fly & land on 3D runway' },
@@ -271,7 +271,7 @@
     ];
 
     // ==========================================
-    // 2. BLUETOOTH FTMS + DEMO MODE
+    // 2. BLUETOOTH FTMS + DEMO MODE (BLUEFY FIX)
     // ==========================================
     const FTMS_SERVICE = 0x1826;
     const ROWING_DATA_CHAR = 0x2AD1;
@@ -305,13 +305,15 @@
     };
 
     async function connectBT() {
-      unlockAudio(); SFX.click();
       try {
         statusEl.textContent = 'Scanning...';
+        // First line in click handler so Bluefy never blocks the popup!
         btDevice = await navigator.bluetooth.requestDevice({
           acceptAllDevices: true,
           optionalServices: [FTMS_SERVICE]
         });
+        unlockAudio();
+        SFX.click();
         btDevice.addEventListener('gattserverdisconnected', () => {
           statusEl.textContent = demoMode ? 'Demo Active' : 'Offline';
           statusEl.className = demoMode ? 'demo' : '';
@@ -328,7 +330,7 @@
         statusEl.className = 'connected';
         SFX.score();
       } catch (e) {
-        statusEl.textContent = e.name + ': ' + e.message;
+        statusEl.textContent = (e && e.message) ? (e.name + ': ' + e.message) : (String(e) || 'Unknown BT Error');
         statusEl.className = '';
       }
     }
@@ -376,12 +378,11 @@
     }
 
     // ==========================================
-    // 3. THIRD-PERSON 3D PROJECTION ENGINE
+    // 3. THIRD-PERSON 3D PROJECTION & LANDSCAPES
     // ==========================================
-    // Projects world coords (wx: -1..1 left/right, wy: 0..1 height above ground, wz: 0.04..1.0 depth)
     function project3D(wx, wy, wz, w, h, horizonY) {
       const z = Math.max(0.04, wz);
-      const scale = 1 / (1 + z * 3.8); // Perspective scale factor
+      const scale = 1 / (1 + z * 3.8);
       const cx = w / 2;
       const sx = cx + wx * (w * 0.44) * scale;
       const groundY = horizonY + (h - horizonY) * scale;
@@ -389,31 +390,76 @@
       return { x: sx, y: sy, groundY, scale };
     }
 
-    function drawChaseWorld(w, h, horizonY, scroll, skyTop, skyBot, floorTop, floorBot, gridColor) {
-      const sky = ctx.createLinearGradient(0, 0, 0, horizonY);
-      sky.addColorStop(0, skyTop); sky.addColorStop(1, skyBot);
-      ctx.fillStyle = sky; ctx.fillRect(0, 0, w, horizonY);
+    function drawSun(x, y, r, color = '#ffe66d') {
+      ctx.save();
+      const grad = ctx.createRadialGradient(x, y, r * 0.2, x, y, r * 2.2);
+      grad.addColorStop(0, color);
+      grad.addColorStop(0.5, 'rgba(255,230,109,0.35)');
+      grad.addColorStop(1, 'rgba(255,230,109,0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath(); ctx.arc(x, y, r * 2.2, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = color;
+      ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
 
-      const floor = ctx.createLinearGradient(0, horizonY, 0, h);
-      floor.addColorStop(0, floorTop); floor.addColorStop(1, floorBot);
-      ctx.fillStyle = floor; ctx.fillRect(0, horizonY, w, h - horizonY);
+    function drawCloud(x, y, s) {
+      ctx.save();
+      ctx.fillStyle = 'rgba(255,255,255,0.88)';
+      ctx.beginPath();
+      ctx.arc(x, y, s * 0.55, 0, Math.PI * 2);
+      ctx.arc(x + s * 0.48, y - s * 0.14, s * 0.45, 0, Math.PI * 2);
+      ctx.arc(x - s * 0.48, y + s * 0.05, s * 0.38, 0, Math.PI * 2);
+      ctx.arc(x + s * 0.85, y + s * 0.08, s * 0.36, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
 
-      ctx.strokeStyle = gridColor; ctx.lineWidth = 1.6;
-      // Converging lane rails toward vanishing point
-      for (let lane = -3; lane <= 3; lane++) {
-        const pFar = project3D(lane * 0.42, 0, 1.8, w, h, horizonY);
-        const pNear = project3D(lane * 0.42, 0, 0.04, w, h, horizonY);
-        ctx.beginPath(); ctx.moveTo(pFar.x, pFar.y); ctx.lineTo(pNear.x, pNear.y); ctx.stroke();
+    function drawHills(w, hy, color, amp = 32, freq = 0.008, phase = 0) {
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.moveTo(0, hy + 2);
+      for (let x = 0; x <= w; x += 20) {
+        ctx.lineTo(x, hy - Math.abs(Math.sin(x * freq + phase)) * amp);
       }
-      // Receding depth markers
-      for (let i = 0; i < 10; i++) {
-        const z = ((i / 10) - (scroll % 0.1) + 1) % 1;
-        const p = project3D(0, 0, z * 1.1 + 0.04, w, h, horizonY);
-        ctx.beginPath(); ctx.moveTo(0, p.groundY); ctx.lineTo(w, p.groundY); ctx.stroke();
+      ctx.lineTo(w, hy + 2);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    function drawPineTree(x, y, s) {
+      ctx.fillStyle = '#5c4033';
+      ctx.fillRect(x - s * 0.08, y - s * 0.2, s * 0.16, s * 0.25);
+      ctx.fillStyle = '#2d6a4f';
+      ctx.beginPath(); ctx.moveTo(x, y - s); ctx.lineTo(x - s * 0.45, y - s * 0.2); ctx.lineTo(x + s * 0.45, y - s * 0.2); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#40916c';
+      ctx.beginPath(); ctx.moveTo(x, y - s * 1.25); ctx.lineTo(x - s * 0.35, y - s * 0.52); ctx.lineTo(x + s * 0.35, y - s * 0.52); ctx.closePath(); ctx.fill();
+    }
+
+    function drawSkyAndWater(w, h, hy, scroll, skyTop, skyBot, waterTop, waterBot, waveColor) {
+      const sky = ctx.createLinearGradient(0, 0, 0, hy);
+      sky.addColorStop(0, skyTop); sky.addColorStop(1, skyBot);
+      ctx.fillStyle = sky; ctx.fillRect(0, 0, w, hy);
+
+      const water = ctx.createLinearGradient(0, hy, 0, h);
+      water.addColorStop(0, waterTop); water.addColorStop(1, waterBot);
+      ctx.fillStyle = water; ctx.fillRect(0, hy, w, h - hy);
+
+      // Gentle scrolling wave ripples
+      ctx.strokeStyle = waveColor; ctx.lineWidth = 2;
+      for (let i = 0; i < 8; i++) {
+        const z = ((i / 8) - (scroll % 0.125) + 1) % 1;
+        const p = project3D(0, 0, z * 1.05 + 0.05, w, h, hy);
+        ctx.beginPath();
+        for (let x = 0; x <= w; x += 40) {
+          const wy = p.groundY + Math.sin(x * 0.03 + i * 2) * 3;
+          if (x === 0) ctx.moveTo(x, wy); else ctx.lineTo(x, wy);
+        }
+        ctx.stroke();
       }
     }
 
-    function draw3DShadow(x, y, rx, ry, alpha = 0.35) {
+    function draw3DShadow(x, y, rx, ry, alpha = 0.3) {
       ctx.save();
       ctx.fillStyle = `rgba(0,0,0,${alpha})`;
       ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); ctx.fill();
@@ -423,7 +469,7 @@
     function draw3DHoop(x, y, r, color = '#f4d35e') {
       ctx.save();
       ctx.translate(x, y);
-      ctx.strokeStyle = 'rgba(0,0,0,0.4)';
+      ctx.strokeStyle = 'rgba(0,0,0,0.35)';
       ctx.lineWidth = Math.max(2, r * 0.24);
       ctx.beginPath(); ctx.arc(3, 3, r, 0, Math.PI * 2); ctx.stroke();
       ctx.strokeStyle = color;
@@ -437,7 +483,7 @@
       ctx.save();
       ctx.translate(x, y);
       ctx.rotate(tilt);
-      if (glow) { ctx.shadowColor = glow; ctx.shadowBlur = 18; }
+      if (glow) { ctx.shadowColor = glow; ctx.shadowBlur = 16; }
       ctx.font = `${Math.max(10, size)}px sans-serif`;
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.fillText(emoji, 0, 0);
@@ -532,7 +578,7 @@
       if (id === 'balloon') g = { y: 0.4, items: [], timer: 0, scroll: 0 };
       if (id === 'tug')     g = { pos: 0 };
       if (id === 'rocket')  g = { alt: 0, stars: Array.from({length: 55}, () => ({ x: Math.random()*2-1, y: Math.random()*2-1, z: 0.1 + Math.random()*0.9 })) };
-      if (id === 'sub')     g = { y: 0.4, rings: [], timer: 0, scroll: 0 };
+      if (id === 'sub')     g = { y: 0.4, rings: [], timer: 0, scroll: 0, bubbles: Array.from({length: 20}, () => ({x: Math.random(), y: Math.random(), r: 2 + Math.random()*5})) };
       if (id === 'plane')   g = { y: 0.45, dist: 0, targetDist: isHard() ? 3200 : 2200, items: [], timer: 0, runwayZ: null, scroll: 0 };
       if (id === 'target')  g = { progress: 0, zoneMin: isHard() ? 75 : 40, zoneMax: isHard() ? 115 : 85 };
       if (id === 'meteor')  g = { x: 0, targetX: 0, rocks: [], timer: 0, shield: 0, scroll: 0 };
@@ -571,12 +617,12 @@
       }
 
       ctx.clearRect(0, 0, canvas.width, canvas.height);
-      if (activeGame && RENDERERS[activeGame]) RENDERERS[activeGame](dt);
+      if (activeGame && RENDERERS[activeGame]) RENDERERS[activeGame](dt, ts);
       requestAnimationFrame(loop);
     }
 
     const RENDERERS = {
-      // 1. RIVER DASH (3rd-Person Chase)
+      // 1. RIVER DASH — Sunny Forest River Landscape
       river(dt) {
         const w = canvas.width, h = canvas.height, hy = h * 0.34;
         const spd = 0.28 + (rower.watts * 0.0025) + (rower.impulse * 0.14);
@@ -587,7 +633,7 @@
           g.timer -= dt;
           if (g.timer <= 0) {
             g.timer = isHard() ? 0.55 : 0.9;
-            g.items.push({ wx: (Math.random() * 1.5 - 0.75), wz: 1.0, star: Math.random() < 0.45 });
+            g.items.push({ wx: (Math.random() * 1.4 - 0.7), wz: 1.0, star: Math.random() < 0.45 });
           }
           for (let i = g.items.length - 1; i >= 0; i--) {
             const it = g.items[i]; it.wz -= spd * dt;
@@ -597,18 +643,33 @@
             } else if (it.wz < 0.01) g.items.splice(i, 1);
           }
         }
-        drawChaseWorld(w, h, hy, g.scroll, '#071329', '#123a5c', '#1b6ca8', '#082036', 'rgba(130,220,255,0.28)');
+        drawSkyAndWater(w, h, hy, g.scroll, '#4ea8de', '#caf0f8', '#0096c7', '#023e8a', 'rgba(255,255,255,0.3)');
+        drawSun(w * 0.82, hy * 0.38, 28);
+        drawCloud(w * 0.22, hy * 0.35, 34); drawCloud(w * 0.58, hy * 0.26, 28);
+        drawHills(w, hy, '#52b788', 42, 0.007, 0.5);
+        // Green grassy riverbanks on left and right
+        ctx.fillStyle = '#40916c';
+        ctx.beginPath(); ctx.moveTo(0, hy); ctx.lineTo(w * 0.24, hy); ctx.lineTo(0, h); ctx.closePath(); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(w, hy); ctx.lineTo(w * 0.76, hy); ctx.lineTo(w, h); ctx.closePath(); ctx.fill();
+        // Trees along riverbanks
+        for (let i = 0; i < 4; i++) {
+          const z = ((i / 4) - (g.scroll % 0.25) + 1) % 1;
+          const lp = project3D(-1.35, 0, z + 0.06, w, h, hy);
+          const rp = project3D(1.35, 0, z + 0.06, w, h, hy);
+          drawPineTree(lp.x, lp.groundY, 130 * lp.scale);
+          drawPineTree(rp.x, rp.groundY, 130 * rp.scale);
+        }
         g.items.sort((a,b) => b.wz - a.wz).forEach(it => {
           const p = project3D(it.wx, 0.05, it.wz, w, h, hy);
           draw3DShadow(p.x, p.groundY, 32 * p.scale, 10 * p.scale);
           draw3DSprite(it.star ? '⭐' : '🪵', p.x, p.y, 70 * p.scale, 0, it.star ? '#f4d35e' : null);
         });
         const bp = project3D(g.x, 0.05, 0.09, w, h, hy);
-        draw3DShadow(bp.x, bp.groundY + 6, 40, 12, 0.45);
-        draw3DSprite('🛶', bp.x, bp.y, 72, (g.targetX - g.x) * 0.45, '#5bc0be');
+        draw3DShadow(bp.x, bp.groundY + 6, 40, 12, 0.35);
+        draw3DSprite('🛶', bp.x, bp.y, 72, (g.targetX - g.x) * 0.45);
       },
 
-      // 2. DRAGON RACE (3rd-Person Chase)
+      // 2. DRAGON RACE — Festive Mountain Valley Lake
       dragon(dt) {
         const w = canvas.width, h = canvas.height, hy = h * 0.34;
         if (running) {
@@ -619,20 +680,30 @@
           if (g.dist >= g.finish) return finishGame('🏆 YOU WIN!', `You beat the Dragon on <strong>${difficulty.toUpperCase()}</strong>!`, true);
           if (g.aiDist >= g.finish) return finishGame('Dragon Won! 🐉', 'Pull harder next race!', false);
         }
-        drawChaseWorld(w, h, hy, g.scroll, '#09112b', '#142d5e', '#0f4c75', '#061a2e', 'rgba(255,255,255,0.2)');
+        drawSkyAndWater(w, h, hy, g.scroll, '#ff9f1c', '#ffe5b4', '#1d84b5', '#0a3a5c', 'rgba(255,255,255,0.28)');
+        drawSun(w * 0.5, hy * 0.55, 42, '#ffbe0b');
+        drawHills(w, hy, '#6b705c', 55, 0.006, 1.2);
+        drawHills(w, hy, '#40916c', 30, 0.011, 2.4);
+        drawCloud(w * 0.18, hy * 0.32, 32); drawCloud(w * 0.8, hy * 0.3, 30);
+        // Buoy lane divider
+        for (let i = 0; i < 6; i++) {
+          const z = ((i / 6) - (g.scroll % 0.166) + 1) % 1;
+          const bp = project3D(0, 0.02, z + 0.05, w, h, hy);
+          ctx.fillStyle = i % 2 === 0 ? '#e76f51' : '#f4d35e';
+          ctx.beginPath(); ctx.arc(bp.x, bp.groundY, 10 * bp.scale, 0, Math.PI * 2); ctx.fill();
+        }
         const aiZ = Math.max(0.06, Math.min(1.0, 0.25 + (g.aiDist - g.dist) * 0.0022));
         const ap = project3D(0.45, 0.08, aiZ, w, h, hy);
         draw3DShadow(ap.x, ap.groundY, 44 * ap.scale, 12 * ap.scale);
         draw3DSprite('🐉', ap.x, ap.y, 92 * ap.scale, 0, '#e76f51');
-
         const pp = project3D(-0.4, 0.06, 0.09, w, h, hy);
         draw3DShadow(pp.x, pp.groundY + 6, 40, 12);
         draw3DSprite('🚣', pp.x, pp.y, 74, 0, '#f4d35e');
       },
 
-      // 3. BALLOON POP (3rd-Person Sky Chase)
+      // 3. BALLOON POP — Sunny Meadow Festival Sky
       balloon(dt) {
-        const w = canvas.width, h = canvas.height, hy = h * 0.62;
+        const w = canvas.width, h = canvas.height, hy = h * 0.66;
         if (running) {
           g.scroll += dt * 0.25;
           const lift = (powerNorm() * 0.6) + (rower.impulse * 0.15);
@@ -651,7 +722,15 @@
             } else if (it.wz < 0.01) g.items.splice(i, 1);
           }
         }
-        drawChaseWorld(w, h, hy, g.scroll, '#0c1f3d', '#245d8f', '#2c6e49', '#0f291c', 'rgba(255,255,255,0.16)');
+        const sky = ctx.createLinearGradient(0, 0, 0, hy);
+        sky.addColorStop(0, '#38a3f1'); sky.addColorStop(1, '#e0f4ff');
+        ctx.fillStyle = sky; ctx.fillRect(0, 0, w, hy);
+        drawSun(w * 0.15, h * 0.16, 30);
+        drawCloud(w * 0.35, h * 0.18, 36); drawCloud(w * 0.72, h * 0.26, 42); drawCloud(w * 0.85, h * 0.14, 28);
+        drawHills(w, hy, '#74c69d', 60, 0.005, 0.2);
+        const grass = ctx.createLinearGradient(0, hy, 0, h);
+        grass.addColorStop(0, '#52b788'); grass.addColorStop(1, '#1b4332');
+        ctx.fillStyle = grass; ctx.fillRect(0, hy, w, h - hy);
         g.items.sort((a,b)=>b.wz-a.wz).forEach(it => {
           const p = project3D(it.wx, it.wy, it.wz, w, h, hy);
           draw3DSprite(it.bad ? '⛈️' : '⭐', p.x, p.y, 76 * p.scale, 0, it.bad ? null : '#f4d35e');
@@ -661,9 +740,9 @@
         draw3DSprite('🎈', bp.x, bp.y, 78, 0, '#f4d35e');
       },
 
-      // 4. POWER TUG (3rd-Person Arena)
+      // 4. POWER TUG — Sunny Park Meadow
       tug(dt) {
-        const w = canvas.width, h = canvas.height, hy = h * 0.36;
+        const w = canvas.width, h = canvas.height, hy = h * 0.38;
         if (running) {
           const pull = (rower.watts * 0.35 + rower.impulse * 28) - (isHard() ? 32 : 16);
           g.pos = Math.max(-100, Math.min(100, g.pos + pull * dt));
@@ -671,19 +750,33 @@
           if (g.pos >= 100) return finishGame('💪 YOU WON THE TUG!', `Out-pulled the robot on <strong>${difficulty.toUpperCase()}</strong>!`, true);
           if (g.pos <= -100 && !demoMode) return finishGame('Robot Pulled You! 🤖', 'Bigger strokes next round!', false);
         }
-        drawChaseWorld(w, h, hy, g.pos * 0.004, '#111a33', '#233357', '#354f52', '#1b262c', 'rgba(244,211,94,0.22)');
+        const sky = ctx.createLinearGradient(0, 0, 0, hy);
+        sky.addColorStop(0, '#48cae4'); sky.addColorStop(1, '#caf0f8');
+        ctx.fillStyle = sky; ctx.fillRect(0, 0, w, hy);
+        drawSun(w * 0.85, hy * 0.35, 28);
+        drawCloud(w * 0.25, hy * 0.32, 34); drawCloud(w * 0.62, hy * 0.28, 30);
+        drawHills(w, hy, '#74c69d', 36, 0.008, 1);
+        const lawn = ctx.createLinearGradient(0, hy, 0, h);
+        lawn.addColorStop(0, '#52b788'); lawn.addColorStop(1, '#2d6a4f');
+        ctx.fillStyle = lawn; ctx.fillRect(0, hy, w, h - hy);
+        // Cute park trees framing the field
+        drawPineTree(w * 0.1, hy + 28, 65); drawPineTree(w * 0.9, hy + 28, 65);
+        // Center chalk line
+        ctx.strokeStyle = 'rgba(255,255,255,0.75)'; ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.moveTo(w * 0.15, h * 0.62); ctx.lineTo(w * 0.85, h * 0.62); ctx.stroke();
+
         const flagZ = 0.45 - (g.pos / 100) * 0.25;
         const rp = project3D(0, 0.1, 0.78, w, h, hy);
         const fp = project3D(0, 0.1, flagZ, w, h, hy);
         const kp = project3D(0, 0.08, 0.08, w, h, hy);
-        ctx.strokeStyle = '#f4d35e'; ctx.lineWidth = 8;
+        ctx.strokeStyle = '#d4a373'; ctx.lineWidth = 9;
         ctx.beginPath(); ctx.moveTo(rp.x, rp.y); ctx.lineTo(kp.x, kp.y); ctx.stroke();
         draw3DSprite('🤖', rp.x, rp.y, 120 * rp.scale);
         draw3DSprite('🚩', fp.x, fp.y - 16 * fp.scale, 80 * fp.scale, 0, '#e76f51');
         draw3DSprite('🧒', kp.x, kp.y, 76);
       },
 
-      // 5. ROCKET LAUNCH (3rd-Person Warp Tunnel)
+      // 5. ROCKET LAUNCH — Colorful Starry Cosmos
       rocket(dt) {
         const w = canvas.width, h = canvas.height, cx = w / 2, cy = h * 0.44;
         if (running) {
@@ -692,25 +785,27 @@
           if (g.alt >= 100) return finishGame('🚀 BLAST OFF!', `Reached Space in <strong>${rower.strokes}</strong> strokes!`, true);
         }
         const sky = ctx.createRadialGradient(cx, cy, 10, cx, cy, Math.max(w,h));
-        sky.addColorStop(0, '#162447'); sky.addColorStop(1, '#02040a');
+        sky.addColorStop(0, '#3a0ca3'); sky.addColorStop(0.45, '#1b1464'); sky.addColorStop(1, '#090624');
         ctx.fillStyle = sky; ctx.fillRect(0, 0, w, h);
+        // Soft colorful nebula clouds
+        ctx.fillStyle = 'rgba(247,37,133,0.12)'; ctx.beginPath(); ctx.arc(w*0.25, h*0.3, 140, 0, Math.PI*2); ctx.fill();
+        ctx.fillStyle = 'rgba(76,201,240,0.12)'; ctx.beginPath(); ctx.arc(w*0.75, h*0.65, 160, 0, Math.PI*2); ctx.fill();
         g.stars.forEach(s => {
           s.z -= dt * (0.25 + rower.watts * 0.006);
           if (s.z < 0.05) { s.z = 1; s.x = Math.random()*2-1; s.y = Math.random()*2-1; }
           const sx = cx + (s.x / s.z) * (w * 0.25);
           const sy = cy + (s.y / s.z) * (h * 0.25);
-          ctx.fillStyle = `rgba(255,255,255,${1 - s.z * 0.7})`;
+          ctx.fillStyle = `rgba(255,255,255,${1 - s.z * 0.6})`;
           ctx.beginPath(); ctx.arc(sx, sy, (1 - s.z) * 4.5 + 1, 0, Math.PI * 2); ctx.fill();
         });
-        const planetR = 20 + g.alt * 0.9;
-        draw3DSprite('🪐', cx, cy, planetR, 0, '#f4d35e');
+        draw3DSprite('🪐', cx, cy, 24 + g.alt * 0.9, 0, '#f4d35e');
         if (rower.watts > 20) draw3DSprite('🔥', cx, h * 0.84, 34 + Math.random()*12, Math.PI, '#ff9f1c');
         draw3DSprite('🚀', cx, h * 0.76, 78, -Math.PI/4, '#5bc0be');
       },
 
-      // 6. SUBMARINE DIVE (3rd-Person Ocean Chase)
+      // 6. SUBMARINE DIVE — Bright Coral Reef Ocean Floor
       sub(dt) {
-        const w = canvas.width, h = canvas.height, hy = h * 0.36;
+        const w = canvas.width, h = canvas.height, hy = h * 0.42;
         if (running) {
           g.scroll += dt * (0.22 + rower.watts * 0.002);
           const targetY = 0.08 + Math.min(0.75, powerNorm() * 0.65);
@@ -727,17 +822,38 @@
             } else if (r.wz < 0.01) g.rings.splice(i, 1);
           }
         }
-        drawChaseWorld(w, h, hy, g.scroll, '#063354', '#0f6a91', '#0d5b7d', '#031d2e', 'rgba(100,220,255,0.22)');
+        // Sun-dappled ocean water
+        const sea = ctx.createLinearGradient(0, 0, 0, hy);
+        sea.addColorStop(0, '#00b4d8'); sea.addColorStop(1, '#0077b6');
+        ctx.fillStyle = sea; ctx.fillRect(0, 0, w, hy);
+        // Sun rays piercing water
+        ctx.fillStyle = 'rgba(255,255,255,0.08)';
+        for (let i = 0; i < 4; i++) {
+          ctx.beginPath(); ctx.moveTo(w*(0.15+i*0.22), 0); ctx.lineTo(w*(0.24+i*0.22), 0); ctx.lineTo(w*(0.1+i*0.22), hy+40); ctx.lineTo(w*(0.02+i*0.22), hy+40); ctx.closePath(); ctx.fill();
+        }
+        // Sandy ocean floor
+        const sand = ctx.createLinearGradient(0, hy, 0, h);
+        sand.addColorStop(0, '#e9c46a'); sand.addColorStop(1, '#c89b3c');
+        ctx.fillStyle = sand; ctx.fillRect(0, hy, w, h - hy);
+        // Kelp & coral silhouettes
+        draw3DSprite('🪸', w * 0.12, h * 0.72, 64);
+        draw3DSprite('🌿', w * 0.88, h * 0.68, 68);
+        draw3DSprite('🐚', w * 0.24, h * 0.86, 36);
+        g.bubbles.forEach(b => {
+          b.y -= dt * 0.09; if (b.y < 0) b.y = 1;
+          ctx.strokeStyle = 'rgba(255,255,255,0.45)'; ctx.lineWidth = 1.5;
+          ctx.beginPath(); ctx.arc(b.x * w, b.y * h, b.r, 0, Math.PI * 2); ctx.stroke();
+        });
         g.rings.sort((a,b)=>b.wz-a.wz).forEach(r => {
           const p = project3D(r.wx, r.wy, r.wz, w, h, hy);
           draw3DHoop(p.x, p.y, 76 * p.scale, '#f4d35e');
         });
         const sp = project3D(0, g.y, 0.09, w, h, hy);
-        draw3DShadow(sp.x, sp.groundY, 34, 10);
+        draw3DShadow(sp.x, sp.groundY, 34, 10, 0.28);
         draw3DSprite('🟡', sp.x, sp.y, 68, 0, '#f4d35e');
       },
 
-      // 7. SKY PILOT (3rd-Person Chase + 3D Runway Landing!)
+      // 7. SKY PILOT — Sunny Farmland & 3D Runway Landing
       plane(dt) {
         const w = canvas.width, h = canvas.height, hy = h * 0.42;
         const spd = isHard() ? 220 : 160;
@@ -776,15 +892,30 @@
             }
           }
         }
-        drawChaseWorld(w, h, hy, g.scroll, '#0f4c81', '#7ec8e3', '#2d6a4f', '#153b2a', 'rgba(255,255,255,0.2)');
+        const sky = ctx.createLinearGradient(0, 0, 0, hy);
+        sky.addColorStop(0, '#1e88e5'); sky.addColorStop(1, '#bbdefb');
+        ctx.fillStyle = sky; ctx.fillRect(0, 0, w, hy);
+        drawSun(w * 0.8, hy * 0.35, 32);
+        drawCloud(w * 0.2, hy * 0.32, 36); drawCloud(w * 0.55, hy * 0.25, 30);
+        drawHills(w, hy, '#80ed99', 38, 0.007, 0.8);
+        const land = ctx.createLinearGradient(0, hy, 0, h);
+        land.addColorStop(0, '#57cc99'); land.addColorStop(1, '#2d6a4f');
+        ctx.fillStyle = land; ctx.fillRect(0, hy, w, h - hy);
+        // Patchwork farmland fields
+        ctx.fillStyle = 'rgba(255,255,255,0.12)';
+        for (let i = 0; i < 6; i++) {
+          const z = ((i / 6) - (g.scroll % 0.166) + 1) % 1;
+          const fl = project3D(-1.2, 0, z + 0.05, w, h, hy);
+          const fr = project3D(1.2, 0, z + 0.05, w, h, hy);
+          ctx.fillRect(fl.x, fl.groundY, fr.x - fl.x, 4);
+        }
 
-        // 3D Runway Strip rolling toward you
         if (g.runwayZ !== null) {
           const zBack = Math.min(1.1, g.runwayZ + 0.35);
           const zFront = Math.max(0.04, g.runwayZ);
           const bl = project3D(-0.45, 0, zBack, w, h, hy), br = project3D(0.45, 0, zBack, w, h, hy);
           const fl = project3D(-0.45, 0, zFront, w, h, hy), fr = project3D(0.45, 0, zFront, w, h, hy);
-          ctx.fillStyle = '#263238';
+          ctx.fillStyle = '#37474f';
           ctx.beginPath(); ctx.moveTo(bl.x, bl.groundY); ctx.lineTo(br.x, br.groundY);
           ctx.lineTo(fr.x, fr.groundY); ctx.lineTo(fl.x, fl.groundY); ctx.closePath(); ctx.fill();
           ctx.strokeStyle = '#fff'; ctx.lineWidth = 4; ctx.setLineDash([12,12]);
@@ -807,9 +938,9 @@
         ctx.fillText(g.runwayZ !== null ? '🛬 Runway Ahead! Glide Down!' : `Runway Distance: ${pct}%`, 22, 27);
       },
 
-      // 8. TARGET ZONE
+      // 8. TARGET ZONE — Sunny Mountain Track
       target(dt) {
-        const w = canvas.width, h = canvas.height, hy = h * 0.34;
+        const w = canvas.width, h = canvas.height, hy = h * 0.36;
         const inZone = rower.watts >= g.zoneMin && rower.watts <= g.zoneMax;
         if (running) {
           if (inZone) {
@@ -819,19 +950,31 @@
           score = Math.min(100, Math.floor(g.progress)); valScore.textContent = score + '%';
           if (g.progress >= 100) return finishGame('🎯 BULLSEYE!', `Mastered the ${g.zoneMin}–${g.zoneMax}W zone!`, true);
         }
-        drawChaseWorld(w, h, hy, g.progress * 0.01, '#0a1228', '#131c36', '#1b2646', '#0a1020', inZone ? 'rgba(42,157,143,0.45)' : 'rgba(91,192,190,0.2)');
-        const bw = w * 0.75, bx = w * 0.125, by = h * 0.5;
-        ctx.fillStyle = '#1b2646'; ctx.fillRect(bx, by, bw, 40);
+        const sky = ctx.createLinearGradient(0, 0, 0, hy);
+        sky.addColorStop(0, '#4ea8de'); sky.addColorStop(1, '#e0f7fa');
+        ctx.fillStyle = sky; ctx.fillRect(0, 0, w, hy);
+        drawSun(w * 0.2, hy * 0.35, 28);
+        drawCloud(w * 0.72, hy * 0.3, 36);
+        drawHills(w, hy, '#6c757d', 58, 0.006, 0.4);
+        drawHills(w, hy, '#52b788', 28, 0.01, 1.5);
+        const field = ctx.createLinearGradient(0, hy, 0, h);
+        field.addColorStop(0, '#40916c'); field.addColorStop(1, '#1b4332');
+        ctx.fillStyle = field; ctx.fillRect(0, hy, w, h - hy);
+
+        const bw = w * 0.75, bx = w * 0.125, by = h * 0.52;
+        ctx.fillStyle = 'rgba(19,28,54,0.85)'; ctx.fillRect(bx, by, bw, 42);
         const maxW = 160;
         ctx.fillStyle = inZone ? '#2a9d8f' : '#3a7d44';
-        ctx.fillRect(bx + (g.zoneMin/maxW)*bw, by, ((g.zoneMax-g.zoneMin)/maxW)*bw, 40);
+        if (inZone) { ctx.shadowColor = '#2a9d8f'; ctx.shadowBlur = 16; }
+        ctx.fillRect(bx + (g.zoneMin/maxW)*bw, by, ((g.zoneMax-g.zoneMin)/maxW)*bw, 42);
+        ctx.shadowBlur = 0;
         ctx.fillStyle = '#f4d35e';
-        ctx.fillRect(bx + Math.min(1, rower.watts/maxW)*bw - 6, by - 12, 12, 64);
+        ctx.fillRect(bx + Math.min(1, rower.watts/maxW)*bw - 6, by - 12, 12, 66);
         ctx.fillStyle = '#fff'; ctx.font = 'bold 22px sans-serif'; ctx.textAlign = 'center';
         ctx.fillText(`Hold ${g.zoneMin}W – ${g.zoneMax}W! (${Math.round(g.progress)}%)`, w/2, by - 36);
       },
 
-      // 9. METEOR DODGE (3rd-Person Space Tunnel)
+      // 9. METEOR DODGE — Friendly Purple & Teal Galaxy
       meteor(dt) {
         const w = canvas.width, h = canvas.height, hy = h * 0.42;
         if (running) {
@@ -852,7 +995,15 @@
             } else if (r.wz < 0.01) g.rocks.splice(i, 1);
           }
         }
-        drawChaseWorld(w, h, hy, g.scroll, '#04030d', '#140f36', '#1e124d', '#09051a', 'rgba(155,93,229,0.3)');
+        const sky = ctx.createLinearGradient(0, 0, 0, h);
+        sky.addColorStop(0, '#10002b'); sky.addColorStop(0.45, '#3c096c'); sky.addColorStop(1, '#240046');
+        ctx.fillStyle = sky; ctx.fillRect(0, 0, w, h);
+        // Moon / planet on horizon
+        draw3DSprite('🌙', w * 0.22, hy * 0.45, 52, 0, '#ffe66d');
+        draw3DSprite('🪐', w * 0.78, hy * 0.4, 58, 0, '#4cc9f0');
+        // Soft galaxy dust floor
+        ctx.fillStyle = 'rgba(76,201,240,0.12)';
+        ctx.fillRect(0, hy, w, h - hy);
         g.rocks.sort((a,b)=>b.wz-a.wz).forEach(r => {
           const p = project3D(r.wx, 0.12, r.wz, w, h, hy);
           draw3DSprite('☄️', p.x, p.y, 78 * p.scale, g.scroll * 5, '#e76f51');
@@ -862,7 +1013,7 @@
         draw3DSprite('🛸', sp.x, sp.y, 70, (g.targetX - g.x) * 0.4, '#5bc0be');
       },
 
-      // 10. FROG HOPPER (3rd-Person Lily Pad Chase)
+      // 10. FROG HOPPER — Sunny Lily-Pad Pond
       frog(dt) {
         const w = canvas.width, h = canvas.height, hy = h * 0.34;
         if (running && rower.impulse > 0.7) {
@@ -872,7 +1023,11 @@
           if (g.pad >= g.target) return finishGame('🐸 RIBBIT! YOU WIN!', `Crossed all <strong>${g.target}</strong> lily pads!`, true);
         }
         g.hop = Math.max(0, g.hop - dt * 4);
-        drawChaseWorld(w, h, hy, g.pad * 0.1, '#0e3c59', '#1d6f8a', '#168aad', '#0a3a4a', 'rgba(91,192,190,0.22)');
+        drawSkyAndWater(w, h, hy, g.pad * 0.1, '#72efdd', '#e0fbfc', '#00b4d8', '#028090', 'rgba(255,255,255,0.28)');
+        drawSun(w * 0.82, hy * 0.35, 28);
+        drawCloud(w * 0.28, hy * 0.3, 32);
+        drawHills(w, hy, '#52b788', 32, 0.008, 0.9);
+        draw3DSprite('🌾', w * 0.08, h * 0.75, 58); draw3DSprite('🌾', w * 0.92, h * 0.72, 58);
         for (let i = Math.min(g.target, g.pad + 6); i >= g.pad; i--) {
           const pz = 0.09 + (i - g.pad) * 0.16;
           const p = project3D(0, 0, pz, w, h, hy);
@@ -882,9 +1037,9 @@
         draw3DSprite('🐸', fp.x, fp.y, 78);
       },
 
-      // 11. DINO CHOMP (3rd-Person Apple Chase)
+      // 11. DINO CHOMP — Bright Prehistoric Valley
       dino(dt) {
-        const w = canvas.width, h = canvas.height, hy = h * 0.34;
+        const w = canvas.width, h = canvas.height, hy = h * 0.36;
         const spd = 0.32 + rower.watts * 0.0022;
         if (running) {
           g.scroll += spd * dt * 0.8;
@@ -902,7 +1057,19 @@
           }
           if (score >= (isHard() ? 400 : 250)) return finishGame('🦖 DINO IS FULL!', `Yum! Final Score: <strong>${score}</strong>`, true);
         }
-        drawChaseWorld(w, h, hy, g.scroll, '#132a13', '#31572c', '#4f772d', '#1c3314', 'rgba(190,235,130,0.22)');
+        const sky = ctx.createLinearGradient(0, 0, 0, hy);
+        sky.addColorStop(0, '#48cae4'); sky.addColorStop(1, '#fff3b0');
+        ctx.fillStyle = sky; ctx.fillRect(0, 0, w, hy);
+        drawSun(w * 0.78, hy * 0.36, 30);
+        // Friendly distant mountain/volcano with puffy cloud
+        ctx.fillStyle = '#6c757d';
+        ctx.beginPath(); ctx.moveTo(w*0.2, hy); ctx.lineTo(w*0.32, hy*0.35); ctx.lineTo(w*0.44, hy); ctx.closePath(); ctx.fill();
+        drawCloud(w * 0.32, hy * 0.26, 26);
+        drawHills(w, hy, '#80ed99', 36, 0.009, 0.3);
+        const grass = ctx.createLinearGradient(0, hy, 0, h);
+        grass.addColorStop(0, '#57cc99'); grass.addColorStop(1, '#2d6a4f');
+        ctx.fillStyle = grass; ctx.fillRect(0, hy, w, h - hy);
+        draw3DSprite('🌴', w * 0.1, h * 0.56, 62); draw3DSprite('🌴', w * 0.9, h * 0.56, 62);
         g.apples.sort((a,b)=>b.wz-a.wz).forEach(a => {
           const p = project3D(a.wx, 0.08, a.wz, w, h, hy);
           draw3DShadow(p.x, p.groundY, 22 * p.scale, 8 * p.scale);

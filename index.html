@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Q1S Kids Arcade 3D — 12 Games!</title>
+  <title>Q1S Kids Arcade 3D — 4 Games</title>
   <style>
     :root {
       --bg: #070d1f;
@@ -66,7 +66,6 @@
     #status.connected { background: var(--easy); }
     #status.demo { background: var(--demo); }
 
-    /* HUD & 3D Power Bar */
     .hud {
       background: #0d152b;
       padding: 6px 12px;
@@ -94,13 +93,12 @@
       width: 0%;
       background: linear-gradient(90deg, #2a9d8f, #f4d35e, #e76f51);
       box-shadow: 0 0 10px rgba(244,211,94,0.6);
-      transition: width 0.08s linear;
+      will-change: width;
     }
 
     main { position: relative; flex: 1; display: flex; overflow: hidden; }
     canvas { width: 100%; height: 100%; display: block; touch-action: none; background: #070d1f; }
 
-    /* Overlays */
     .overlay {
       position: absolute;
       inset: 0;
@@ -115,21 +113,21 @@
     }
     .overlay.hidden { display: none; }
     .overlay h1 { margin: 0 0 8px; color: var(--accent2); font-size: 1.7rem; text-align: center; text-shadow: 0 4px 16px rgba(244,211,94,0.35); }
-    .overlay p { margin: 0 0 14px; color: #cfd8e3; text-align: center; max-width: 540px; font-size: 0.9rem; line-height: 1.4; }
+    .overlay p { margin: 0 0 18px; color: #cfd8e3; text-align: center; max-width: 520px; font-size: 0.92rem; line-height: 1.4; }
 
     .game-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
-      gap: 10px;
+      grid-template-columns: repeat(2, minmax(150px, 240px));
+      gap: 14px;
       width: 100%;
-      max-width: 780px;
+      max-width: 520px;
       margin-bottom: 12px;
     }
     .game-card {
       background: linear-gradient(160deg, #1d2a4f, #111933);
       border: 2px solid #2b3a67;
-      border-radius: 14px;
-      padding: 12px 10px;
+      border-radius: 16px;
+      padding: 20px 14px;
       text-align: center;
       cursor: pointer;
       box-shadow: 0 6px 14px rgba(0,0,0,0.35), inset 0 1px 0 rgba(255,255,255,0.08);
@@ -137,9 +135,9 @@
     }
     .game-card:active { transform: translateY(2px) scale(0.96); }
     .game-card:hover { border-color: var(--accent); }
-    .game-card .emoji { font-size: 2rem; margin-bottom: 4px; filter: drop-shadow(0 4px 6px rgba(0,0,0,0.5)); }
-    .game-card .title { font-weight: 700; font-size: 0.85rem; color: #fff; }
-    .game-card .desc { font-size: 0.7rem; color: #9aa8c7; margin-top: 2px; }
+    .game-card .emoji { font-size: 2.6rem; margin-bottom: 6px; filter: drop-shadow(0 4px 6px rgba(0,0,0,0.5)); }
+    .game-card .title { font-weight: 700; font-size: 1.05rem; color: #fff; }
+    .game-card .desc { font-size: 0.78rem; color: #9aa8c7; margin-top: 4px; }
   </style>
 </head>
 <body>
@@ -175,8 +173,8 @@
 
     <!-- Game Picker Menu -->
     <div id="menuOverlay" class="overlay">
-      <h1>3D Kids Arcade — 12 Games</h1>
-      <p>Steer left/right by dragging the screen (or Arrow Keys) and row to power speed, lasers, oars, altitude, shields, and jumps! Tap <strong>🤖 Demo</strong> to preview.</p>
+      <h1>3D Kids Arcade</h1>
+      <p>Row to power speed, lasers, altitude, and tug strength! Tap <strong>🤖 Demo</strong> to preview.</p>
       <div class="game-grid" id="gameGrid"></div>
     </div>
 
@@ -193,7 +191,7 @@
 
   <script>
     // ==========================================
-    // 0. SYNTHESIZED SOUND EFFECTS (NO FILES!)
+    // 0. SYNTHESIZED SOUND EFFECTS
     // ==========================================
     let audioCtx = null;
     let soundOn = true;
@@ -231,9 +229,6 @@
       laser:  () => playTone(980, 260, 0.09, 'sawtooth', 0.05),
       boom:   () => playTone(210, 65, 0.16, 'triangle', 0.11),
       score:  () => { playTone(587, 880, 0.09, 'sine', 0.12); playTone(880, 1175, 0.12, 'sine', 0.12, 0.06); },
-      shield: () => playTone(400, 760, 0.14, 'triangle', 0.11),
-      hop:    () => playTone(260, 560, 0.13, 'sine', 0.12),
-      zone:   () => playTone(660, 660, 0.05, 'sine', 0.05),
       hit:    () => playTone(160, 75, 0.22, 'sawtooth', 0.09),
       win:    () => {
         playTone(523, 523, 0.12, 'triangle', 0.14, 0.00);
@@ -256,25 +251,17 @@
     };
 
     // ==========================================
-    // 1. GAMES CATALOG (12 GAMES)
+    // 1. GAMES CATALOG (4 GAMES)
     // ==========================================
     const GAMES = [
-      { id: 'river',   emoji: '🛶', title: 'River Dash',    desc: 'Captain view inside boat' },
-      { id: 'dragon',  emoji: '🐉', title: 'Dragon Race',   desc: '3D chase lane sprint' },
-      { id: 'balloon', emoji: '🎈', title: 'Balloon Pop',   desc: 'Power lifts to the sky' },
-      { id: 'tug',     emoji: '🤖', title: 'Power Tug',     desc: '3D park tug-of-war' },
-      { id: 'rocket',  emoji: '🚀', title: 'Rocket Launch', desc: 'Warp into 3D space' },
-      { id: 'sub',     emoji: '🟡', title: 'Submarine Dive',desc: 'Dive through 3D hoops' },
-      { id: 'plane',   emoji: '✈️', title: 'Sky Pilot',     desc: 'Cockpit view & runway' },
-      { id: 'aliens',  emoji: '👾', title: 'Alien Blaster', desc: 'Row harder to fire lasers!' },
-      { id: 'target',  emoji: '🎯', title: 'Target Zone',   desc: 'Hold glowing power' },
-      { id: 'meteor',  emoji: '☄️', title: 'Meteor Dodge',  desc: '3D star-tunnel shield' },
-      { id: 'frog',    emoji: '🐸', title: 'Frog Hopper',   desc: 'Hop toward the crown' },
-      { id: 'dino',    emoji: '🦖', title: 'Dino Chomp',    desc: 'Chase apples in 3D' }
+      { id: 'plane',  emoji: '✈️', title: 'Airplane',      desc: 'Cockpit view & runway' },
+      { id: 'aliens', emoji: '👾', title: 'Alien Blaster', desc: 'Just row to blast UFOs!' },
+      { id: 'tug',    emoji: '🤖', title: 'Tug of War',    desc: '3D park tug-of-war' },
+      { id: 'river',  emoji: '🛶', title: 'River Dash',    desc: 'Captain view inside boat' }
     ];
 
     // ==========================================
-    // 2. BLUETOOTH FTMS + DEMO MODE (128-BIT UUID FIX)
+    // 2. BLUETOOTH FTMS + LOW-LATENCY INTERPOLATION
     // ==========================================
     const FTMS_SERVICE = '00001826-0000-1000-8000-00805f9b34fb';
     const ROWING_DATA_CHAR = '00002ad1-0000-1000-8000-00805f9b34fb';
@@ -282,7 +269,12 @@
     let demoMode = false;
     let demoTimer = 0;
 
-    const rower = { spm: 0, strokes: 0, watts: 0, lastStrokeCount: 0, impulse: 0 };
+    const rower = {
+      spm: 0, targetSpm: 0,
+      watts: 0, targetWatts: 0,
+      strokes: 0, lastStrokeCount: 0,
+      lastWatts: 0, impulse: 0
+    };
 
     const statusEl = document.getElementById('status');
     const valWatts = document.getElementById('valWatts');
@@ -342,13 +334,12 @@
       const v = event.target.value;
       const flags = v.getUint16(0, true);
       let i = 2;
+      let strokeTriggered = false;
+
       if ((flags & 0x01) === 0) {
-        rower.spm = v.getUint8(i) * 0.5; i += 1;
+        rower.targetSpm = v.getUint8(i) * 0.5; i += 1;
         const sc = v.getUint16(i, true);
-        if (sc > rower.lastStrokeCount) {
-          rower.impulse = 1.0;
-          if (running && activeGame !== 'frog' && activeGame !== 'aliens') SFX.stroke();
-        }
+        if (sc > rower.lastStrokeCount) strokeTriggered = true;
         rower.lastStrokeCount = sc;
         rower.strokes = sc;
         i += 2;
@@ -357,24 +348,38 @@
       if (flags & 0x04) i += 3;
       if (flags & 0x08) i += 2;
       if (flags & 0x10) i += 2;
-      if (flags & 0x20) { rower.watts = Math.max(0, v.getInt16(i, true)); i += 2; }
-      updateHUD();
+      if (flags & 0x20) {
+        const w = Math.max(0, v.getInt16(i, true));
+        if (w - rower.lastWatts >= 15) strokeTriggered = true;
+        rower.lastWatts = w;
+        rower.targetWatts = w;
+        i += 2;
+      }
+
+      if (strokeTriggered) {
+        rower.impulse = 1.0;
+        if (running && activeGame !== 'aliens') SFX.stroke();
+      }
     }
 
     function simulateStroke() {
       unlockAudio();
       rower.strokes += 1;
-      rower.spm = Math.min(48, Math.max(20, rower.spm + 7));
-      rower.watts = Math.min(260, Math.max(45, rower.watts + 40));
+      rower.targetSpm = Math.min(48, Math.max(20, rower.targetSpm + 7));
+      rower.targetWatts = Math.min(260, Math.max(45, rower.targetWatts + 45));
       rower.impulse = 1.0;
-      if (activeGame !== 'frog' && activeGame !== 'aliens') SFX.stroke();
-      updateHUD();
+      if (activeGame !== 'aliens') SFX.stroke();
     }
 
-    function updateHUD() {
-      valWatts.textContent = Math.round(rower.watts);
-      valSpm.textContent = Math.round(rower.spm);
-      valStrokes.textContent = rower.strokes;
+    let hudTick = 0;
+    function updateHUD(dt) {
+      hudTick += dt;
+      if (hudTick >= 0.066) {
+        hudTick = 0;
+        valWatts.textContent = Math.round(rower.watts);
+        valSpm.textContent = Math.round(rower.spm);
+        valStrokes.textContent = rower.strokes;
+      }
       const pct = Math.min(100, (rower.watts / (difficulty === 'easy' ? 140 : 220)) * 100);
       powerBar.style.width = pct + '%';
     }
@@ -491,7 +496,6 @@
       ctx.restore();
     }
 
-    // --- FIRST-PERSON BOAT CAPTAIN OVERLAY (RIVER DASH) ---
     function drawBoatCaptainView(w, h, steerOffset, oarPhase, ts) {
       ctx.save();
       const bob = Math.sin(ts * 0.005) * 4 + rower.impulse * 6;
@@ -571,7 +575,6 @@
       ctx.restore();
     }
 
-    // --- FIRST-PERSON AIRPLANE COCKPIT OVERLAY (SKY PILOT) ---
     function drawGauge(cx, cy, r, label, valueText, pct, accentColor) {
       ctx.save();
       ctx.fillStyle = '#0f172a';
@@ -687,7 +690,6 @@
     let score = 0;
     let g = {};
     let lastTime = 0;
-    let zoneTickTimer = 0;
 
     const canvas = document.getElementById('gameCanvas');
     const ctx = canvas.getContext('2d');
@@ -755,28 +757,20 @@
     const powerNorm = () => Math.min(1.5, rower.watts / (isHard() ? 160 : 90));
 
     function startGame(id) {
-      activeGame = id; score = 0; zoneTickTimer = 0;
+      activeGame = id; score = 0;
       valScore.textContent = '0';
       menuOverlay.classList.add('hidden');
       endOverlay.classList.add('hidden');
       running = true;
 
-      if (id === 'river')   g = { x: 0, targetX: 0, items: [], timer: 0, scroll: 0, oarPhase: 0 };
-      if (id === 'dragon')  g = { dist: 0, aiDist: 0, finish: isHard() ? 1400 : 1000, scroll: 0 };
-      if (id === 'balloon') g = { y: 0.4, items: [], timer: 0, scroll: 0 };
-      if (id === 'tug')     g = { pos: 0 };
-      if (id === 'rocket')  g = { alt: 0, stars: Array.from({length: 55}, () => ({ x: Math.random()*2-1, y: Math.random()*2-1, z: 0.1 + Math.random()*0.9 })) };
-      if (id === 'sub')     g = { y: 0.4, rings: [], timer: 0, scroll: 0, bubbles: Array.from({length: 20}, () => ({x: Math.random(), y: Math.random(), r: 2 + Math.random()*5})) };
-      if (id === 'plane')   g = { y: 0.45, dist: 0, targetDist: isHard() ? 3200 : 2200, items: [], timer: 0, runwayZ: null, scroll: 0 };
-      if (id === 'aliens')  g = { x: 0, targetX: 0, ufos: [], lasers: [], pops: [], spawnTimer: 0.8, fireTimer: 0, waveSpeed: isHard() ? 0.28 : 0.20, elapsed: 0, lives: 3 };
-      if (id === 'target')  g = { progress: 0, zoneMin: isHard() ? 75 : 40, zoneMax: isHard() ? 115 : 85 };
-      if (id === 'meteor')  g = { x: 0, targetX: 0, rocks: [], timer: 0, shield: 0, scroll: 0 };
-      if (id === 'frog')    g = { pad: 0, target: isHard() ? 20 : 12, hop: 0 };
-      if (id === 'dino')    g = { x: 0, targetX: 0, apples: [], timer: 0, scroll: 0 };
+      if (id === 'plane')  g = { y: 0.45, dist: 0, targetDist: isHard() ? 3200 : 2200, items: [], timer: 0, runwayZ: null, scroll: 0 };
+      if (id === 'aliens') g = { ufos: [], lasers: [], pops: [], spawnTimer: 0.7, fireTimer: 0, waveSpeed: isHard() ? 0.28 : 0.20, elapsed: 0, lives: 3 };
+      if (id === 'tug')    g = { pos: 0 };
+      if (id === 'river')  g = { x: 0, targetX: 0, items: [], timer: 0, scroll: 0, oarPhase: 0 };
     }
 
     // ==========================================
-    // 5. MAIN LOOP (+ DEMO AUTO-ROWING)
+    // 5. MAIN LOOP (+ 60FPS SMOOTH INTERPOLATION)
     // ==========================================
     function loop(ts) {
       const dt = Math.min(0.05, (ts - lastTime) / 1000 || 0.016);
@@ -785,25 +779,29 @@
       if (demoMode && running) {
         demoTimer -= dt;
         if (activeGame === 'plane' && g.runwayZ !== null) {
-          rower.watts = Math.max(0, rower.watts - dt * 110);
+          rower.targetWatts = 0;
         } else if (demoTimer <= 0) {
           demoTimer = 1.0 + Math.random() * 0.4;
           rower.strokes += 1;
-          rower.spm = 26 + Math.round(Math.sin(ts * 0.002) * 5);
-          rower.watts = isHard() ? 95 + Math.sin(ts * 0.003) * 30 : 62 + Math.sin(ts * 0.003) * 20;
+          rower.targetSpm = 26 + Math.round(Math.sin(ts * 0.002) * 5);
+          rower.targetWatts = isHard() ? 110 + Math.sin(ts * 0.003) * 40 : 65 + Math.sin(ts * 0.003) * 30;
           rower.impulse = 1.0;
-          if (activeGame !== 'frog' && activeGame !== 'aliens') SFX.stroke();
-          updateHUD();
+          if (activeGame !== 'aliens') SFX.stroke();
         }
         if (g.targetX !== undefined) g.targetX = Math.sin(ts * 0.0016) * 0.65;
       }
 
-      if (rower.impulse > 0) rower.impulse = Math.max(0, rower.impulse - dt * 2.5);
       if (!demoMode && (!btDevice || !btDevice.gatt.connected)) {
-        rower.watts = Math.max(0, rower.watts - dt * 22);
-        rower.spm = Math.max(0, rower.spm - dt * 7);
-        updateHUD();
+        rower.targetWatts = Math.max(0, rower.targetWatts - dt * 24);
+        rower.targetSpm = Math.max(0, rower.targetSpm - dt * 7);
       }
+
+      const lerpFactor = Math.min(1, dt * 10);
+      rower.watts += (rower.targetWatts - rower.watts) * lerpFactor;
+      rower.spm += (rower.targetSpm - rower.spm) * lerpFactor;
+      if (rower.impulse > 0) rower.impulse = Math.max(0, rower.impulse - dt * 2.8);
+
+      updateHUD(dt);
 
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       if (activeGame && RENDERERS[activeGame]) RENDERERS[activeGame](dt, ts);
@@ -811,234 +809,14 @@
     }
 
     const RENDERERS = {
-      // 1. RIVER DASH — First-Person Boat Captain View
-      river(dt, ts) {
-        const w = canvas.width, h = canvas.height, hy = h * 0.34;
-        const spd = 0.28 + (rower.watts * 0.0025) + (rower.impulse * 0.14);
-        if (running) {
-          g.scroll += spd * dt * 0.8;
-          g.oarPhase += dt * (1.2 + rower.watts * 0.05 + rower.impulse * 4);
-          g.x += (g.targetX - g.x) * Math.min(1, dt * 8);
-          score += Math.floor(spd * dt * 60); valScore.textContent = score;
-          g.timer -= dt;
-          if (g.timer <= 0) {
-            g.timer = isHard() ? 0.55 : 0.9;
-            g.items.push({ wx: (Math.random() * 1.4 - 0.7), wz: 1.0, star: Math.random() < 0.45 });
-          }
-          for (let i = g.items.length - 1; i >= 0; i--) {
-            const it = g.items[i]; it.wz -= spd * dt;
-            if (it.wz < 0.18 && it.wz > 0.05 && Math.abs(it.wx - g.x) < 0.26) {
-              if (it.star) { score += 100; SFX.score(); g.items.splice(i, 1); }
-              else if (!demoMode) return finishGame('Hit a Log! 🪵', `Score: <strong>${score}</strong>`, false);
-            } else if (it.wz < 0.01) g.items.splice(i, 1);
-          }
-        }
-        drawSkyAndWater(w, h, hy, g.scroll, '#4ea8de', '#caf0f8', '#0096c7', '#023e8a', 'rgba(255,255,255,0.3)');
-        drawSun(w * 0.82, hy * 0.38, 28);
-        drawCloud(w * 0.22, hy * 0.35, 34); drawCloud(w * 0.58, hy * 0.26, 28);
-        drawHills(w, hy, '#52b788', 42, 0.007, 0.5);
-        ctx.fillStyle = '#40916c';
-        ctx.beginPath(); ctx.moveTo(0, hy); ctx.lineTo(w * 0.22, hy); ctx.lineTo(0, h); ctx.closePath(); ctx.fill();
-        ctx.beginPath(); ctx.moveTo(w, hy); ctx.lineTo(w * 0.78, hy); ctx.lineTo(w, h); ctx.closePath(); ctx.fill();
-        for (let i = 0; i < 4; i++) {
-          const z = ((i / 4) - (g.scroll % 0.25) + 1) % 1;
-          const lp = project3D(-1.35, 0, z + 0.06, w, h, hy);
-          const rp = project3D(1.35, 0, z + 0.06, w, h, hy);
-          drawPineTree(lp.x, lp.groundY, 130 * lp.scale);
-          drawPineTree(rp.x, rp.groundY, 130 * rp.scale);
-        }
-        g.items.sort((a,b) => b.wz - a.wz).forEach(it => {
-          const p = project3D(it.wx - g.x * 0.65, 0.05, it.wz, w, h, hy);
-          draw3DShadow(p.x, p.groundY, 34 * p.scale, 10 * p.scale);
-          draw3DSprite(it.star ? '⭐' : '🪵', p.x, p.y, 76 * p.scale, 0, it.star ? '#f4d35e' : null);
-        });
-        drawBoatCaptainView(w, h, g.targetX - g.x, g.oarPhase, ts);
-      },
-
-      // 2. DRAGON RACE
-      dragon(dt) {
-        const w = canvas.width, h = canvas.height, hy = h * 0.34;
-        if (running) {
-          g.dist += (rower.watts * 0.65 + rower.impulse * 90) * dt;
-          g.aiDist += (isHard() ? 58 : 34) * dt;
-          g.scroll += dt * (0.25 + rower.watts * 0.002);
-          score = Math.floor(g.dist); valScore.textContent = score;
-          if (g.dist >= g.finish) return finishGame('🏆 YOU WIN!', `You beat the Dragon on <strong>${difficulty.toUpperCase()}</strong>!`, true);
-          if (g.aiDist >= g.finish) return finishGame('Dragon Won! 🐉', 'Pull harder next race!', false);
-        }
-        drawSkyAndWater(w, h, hy, g.scroll, '#ff9f1c', '#ffe5b4', '#1d84b5', '#0a3a5c', 'rgba(255,255,255,0.28)');
-        drawSun(w * 0.5, hy * 0.55, 42, '#ffbe0b');
-        drawHills(w, hy, '#6b705c', 55, 0.006, 1.2);
-        drawHills(w, hy, '#40916c', 30, 0.011, 2.4);
-        drawCloud(w * 0.18, hy * 0.32, 32); drawCloud(w * 0.8, hy * 0.3, 30);
-        for (let i = 0; i < 6; i++) {
-          const z = ((i / 6) - (g.scroll % 0.166) + 1) % 1;
-          const bp = project3D(0, 0.02, z + 0.05, w, h, hy);
-          ctx.fillStyle = i % 2 === 0 ? '#e76f51' : '#f4d35e';
-          ctx.beginPath(); ctx.arc(bp.x, bp.groundY, 10 * bp.scale, 0, Math.PI * 2); ctx.fill();
-        }
-        const aiZ = Math.max(0.06, Math.min(1.0, 0.25 + (g.aiDist - g.dist) * 0.0022));
-        const ap = project3D(0.45, 0.08, aiZ, w, h, hy);
-        draw3DShadow(ap.x, ap.groundY, 44 * ap.scale, 12 * ap.scale);
-        draw3DSprite('🐉', ap.x, ap.y, 92 * ap.scale, 0, '#e76f51');
-        const pp = project3D(-0.4, 0.06, 0.09, w, h, hy);
-        draw3DShadow(pp.x, pp.groundY + 6, 40, 12);
-        draw3DSprite('🚣', pp.x, pp.y, 74, 0, '#f4d35e');
-      },
-
-      // 3. BALLOON POP
-      balloon(dt) {
-        const w = canvas.width, h = canvas.height, hy = h * 0.66;
-        if (running) {
-          g.scroll += dt * 0.25;
-          const lift = (powerNorm() * 0.6) + (rower.impulse * 0.15);
-          g.y = Math.max(0.08, Math.min(0.85, g.y + (lift - (isHard() ? 0.42 : 0.28)) * dt));
-          score += Math.floor(dt * (12 + rower.watts * 0.2)); valScore.textContent = score;
-          g.timer -= dt;
-          if (g.timer <= 0) {
-            g.timer = isHard() ? 0.85 : 1.25;
-            g.items.push({ wx: (Math.random()*0.9-0.45), wy: 0.18 + Math.random()*0.62, wz: 1.0, bad: Math.random() < (isHard() ? 0.45 : 0.25) });
-          }
-          for (let i = g.items.length - 1; i >= 0; i--) {
-            const it = g.items[i]; it.wz -= (isHard() ? 0.42 : 0.3) * dt;
-            if (it.wz < 0.14 && it.wz > 0.04 && Math.abs(it.wy - g.y) < 0.22) {
-              if (it.bad && !demoMode) return finishGame('Rain Cloud! ⛈️', `Score: <strong>${score}</strong>`, false);
-              score += 50; SFX.score(); g.items.splice(i, 1);
-            } else if (it.wz < 0.01) g.items.splice(i, 1);
-          }
-        }
-        const sky = ctx.createLinearGradient(0, 0, 0, hy);
-        sky.addColorStop(0, '#38a3f1'); sky.addColorStop(1, '#e0f4ff');
-        ctx.fillStyle = sky; ctx.fillRect(0, 0, w, hy);
-        drawSun(w * 0.15, h * 0.16, 30);
-        drawCloud(w * 0.35, h * 0.18, 36); drawCloud(w * 0.72, h * 0.26, 42); drawCloud(w * 0.85, h * 0.14, 28);
-        drawHills(w, hy, '#74c69d', 60, 0.005, 0.2);
-        const grass = ctx.createLinearGradient(0, hy, 0, h);
-        grass.addColorStop(0, '#52b788'); grass.addColorStop(1, '#1b4332');
-        ctx.fillStyle = grass; ctx.fillRect(0, hy, w, h - hy);
-        g.items.sort((a,b)=>b.wz-a.wz).forEach(it => {
-          const p = project3D(it.wx, it.wy, it.wz, w, h, hy);
-          draw3DSprite(it.bad ? '⛈️' : '⭐', p.x, p.y, 76 * p.scale, 0, it.bad ? null : '#f4d35e');
-        });
-        const bp = project3D(0, g.y, 0.09, w, h, hy);
-        draw3DShadow(bp.x, bp.groundY, 30 * (1.2 - g.y), 9);
-        draw3DSprite('🎈', bp.x, bp.y, 78, 0, '#f4d35e');
-      },
-
-      // 4. POWER TUG
-      tug(dt) {
-        const w = canvas.width, h = canvas.height, hy = h * 0.38;
-        if (running) {
-          const pull = (rower.watts * 0.35 + rower.impulse * 28) - (isHard() ? 32 : 16);
-          g.pos = Math.max(-100, Math.min(100, g.pos + pull * dt));
-          score = Math.max(0, Math.round(g.pos)); valScore.textContent = score;
-          if (g.pos >= 100) return finishGame('💪 YOU WON THE TUG!', `Out-pulled the robot on <strong>${difficulty.toUpperCase()}</strong>!`, true);
-          if (g.pos <= -100 && !demoMode) return finishGame('Robot Pulled You! 🤖', 'Bigger strokes next round!', false);
-        }
-        const sky = ctx.createLinearGradient(0, 0, 0, hy);
-        sky.addColorStop(0, '#48cae4'); sky.addColorStop(1, '#caf0f8');
-        ctx.fillStyle = sky; ctx.fillRect(0, 0, w, hy);
-        drawSun(w * 0.85, hy * 0.35, 28);
-        drawCloud(w * 0.25, hy * 0.32, 34); drawCloud(w * 0.62, hy * 0.28, 30);
-        drawHills(w, hy, '#74c69d', 36, 0.008, 1);
-        const lawn = ctx.createLinearGradient(0, hy, 0, h);
-        lawn.addColorStop(0, '#52b788'); lawn.addColorStop(1, '#2d6a4f');
-        ctx.fillStyle = lawn; ctx.fillRect(0, hy, w, h - hy);
-        drawPineTree(w * 0.1, hy + 28, 65); drawPineTree(w * 0.9, hy + 28, 65);
-        ctx.strokeStyle = 'rgba(255,255,255,0.75)'; ctx.lineWidth = 4;
-        ctx.beginPath(); ctx.moveTo(w * 0.15, h * 0.62); ctx.lineTo(w * 0.85, h * 0.62); ctx.stroke();
-
-        const flagZ = 0.45 - (g.pos / 100) * 0.25;
-        const rp = project3D(0, 0.1, 0.78, w, h, hy);
-        const fp = project3D(0, 0.1, flagZ, w, h, hy);
-        const kp = project3D(0, 0.08, 0.08, w, h, hy);
-        ctx.strokeStyle = '#d4a373'; ctx.lineWidth = 9;
-        ctx.beginPath(); ctx.moveTo(rp.x, rp.y); ctx.lineTo(kp.x, kp.y); ctx.stroke();
-        draw3DSprite('🤖', rp.x, rp.y, 120 * rp.scale);
-        draw3DSprite('🚩', fp.x, fp.y - 16 * fp.scale, 80 * fp.scale, 0, '#e76f51');
-        draw3DSprite('🧒', kp.x, kp.y, 76);
-      },
-
-      // 5. ROCKET LAUNCH
-      rocket(dt) {
-        const w = canvas.width, h = canvas.height, cx = w / 2, cy = h * 0.44;
-        if (running) {
-          g.alt += (rower.watts * (isHard() ? 0.11 : 0.18) + rower.impulse * 4) * dt;
-          score = Math.min(100, Math.floor(g.alt)); valScore.textContent = score + '%';
-          if (g.alt >= 100) return finishGame('🚀 BLAST OFF!', `Reached Space in <strong>${rower.strokes}</strong> strokes!`, true);
-        }
-        const sky = ctx.createRadialGradient(cx, cy, 10, cx, cy, Math.max(w,h));
-        sky.addColorStop(0, '#3a0ca3'); sky.addColorStop(0.45, '#1b1464'); sky.addColorStop(1, '#090624');
-        ctx.fillStyle = sky; ctx.fillRect(0, 0, w, h);
-        ctx.fillStyle = 'rgba(247,37,133,0.12)'; ctx.beginPath(); ctx.arc(w*0.25, h*0.3, 140, 0, Math.PI*2); ctx.fill();
-        ctx.fillStyle = 'rgba(76,201,240,0.12)'; ctx.beginPath(); ctx.arc(w*0.75, h*0.65, 160, 0, Math.PI*2); ctx.fill();
-        g.stars.forEach(s => {
-          s.z -= dt * (0.25 + rower.watts * 0.006);
-          if (s.z < 0.05) { s.z = 1; s.x = Math.random()*2-1; s.y = Math.random()*2-1; }
-          const sx = cx + (s.x / s.z) * (w * 0.25);
-          const sy = cy + (s.y / s.z) * (h * 0.25);
-          ctx.fillStyle = `rgba(255,255,255,${1 - s.z * 0.6})`;
-          ctx.beginPath(); ctx.arc(sx, sy, (1 - s.z) * 4.5 + 1, 0, Math.PI * 2); ctx.fill();
-        });
-        draw3DSprite('🪐', cx, cy, 24 + g.alt * 0.9, 0, '#f4d35e');
-        if (rower.watts > 20) draw3DSprite('🔥', cx, h * 0.84, 34 + Math.random()*12, Math.PI, '#ff9f1c');
-        draw3DSprite('🚀', cx, h * 0.76, 78, -Math.PI/4, '#5bc0be');
-      },
-
-      // 6. SUBMARINE DIVE
-      sub(dt) {
-        const w = canvas.width, h = canvas.height, hy = h * 0.42;
-        if (running) {
-          g.scroll += dt * (0.22 + rower.watts * 0.002);
-          const targetY = 0.08 + Math.min(0.75, powerNorm() * 0.65);
-          g.y += (targetY - g.y) * Math.min(1, dt * 5);
-          g.timer -= dt;
-          if (g.timer <= 0) {
-            g.timer = isHard() ? 0.95 : 1.35;
-            g.rings.push({ wx: (Math.random()*0.6-0.3), wy: 0.16 + Math.random()*0.62, wz: 1.0 });
-          }
-          for (let i = g.rings.length - 1; i >= 0; i--) {
-            const r = g.rings[i]; r.wz -= (isHard() ? 0.42 : 0.3) * dt;
-            if (r.wz < 0.14 && r.wz > 0.04 && Math.abs(r.wy - g.y) < 0.24) {
-              score += 50; valScore.textContent = score; SFX.score(); g.rings.splice(i, 1);
-            } else if (r.wz < 0.01) g.rings.splice(i, 1);
-          }
-        }
-        const sea = ctx.createLinearGradient(0, 0, 0, hy);
-        sea.addColorStop(0, '#00b4d8'); sea.addColorStop(1, '#0077b6');
-        ctx.fillStyle = sea; ctx.fillRect(0, 0, w, hy);
-        ctx.fillStyle = 'rgba(255,255,255,0.08)';
-        for (let i = 0; i < 4; i++) {
-          ctx.beginPath(); ctx.moveTo(w*(0.15+i*0.22), 0); ctx.lineTo(w*(0.24+i*0.22), 0); ctx.lineTo(w*(0.1+i*0.22), hy+40); ctx.lineTo(w*(0.02+i*0.22), hy+40); ctx.closePath(); ctx.fill();
-        }
-        const sand = ctx.createLinearGradient(0, hy, 0, h);
-        sand.addColorStop(0, '#e9c46a'); sand.addColorStop(1, '#c89b3c');
-        ctx.fillStyle = sand; ctx.fillRect(0, hy, w, h - hy);
-        draw3DSprite('🪸', w * 0.12, h * 0.72, 64);
-        draw3DSprite('🌿', w * 0.88, h * 0.68, 68);
-        draw3DSprite('🐚', w * 0.24, h * 0.86, 36);
-        g.bubbles.forEach(b => {
-          b.y -= dt * 0.09; if (b.y < 0) b.y = 1;
-          ctx.strokeStyle = 'rgba(255,255,255,0.45)'; ctx.lineWidth = 1.5;
-          ctx.beginPath(); ctx.arc(b.x * w, b.y * h, b.r, 0, Math.PI * 2); ctx.stroke();
-        });
-        g.rings.sort((a,b)=>b.wz-a.wz).forEach(r => {
-          const p = project3D(r.wx, r.wy, r.wz, w, h, hy);
-          draw3DHoop(p.x, p.y, 76 * p.scale, '#f4d35e');
-        });
-        const sp = project3D(0, g.y, 0.09, w, h, hy);
-        draw3DShadow(sp.x, sp.groundY, 34, 10, 0.28);
-        draw3DSprite('🟡', sp.x, sp.y, 68, 0, '#f4d35e');
-      },
-
-      // 7. SKY PILOT — First-Person Airplane Cockpit View
+      // 1. AIRPLANE — First-Person Cockpit View
       plane(dt, ts) {
         const w = canvas.width, h = canvas.height;
         const spd = isHard() ? 220 : 160;
         if (running) {
           g.scroll += dt * (spd * 0.0022);
           const targetY = 0.04 + Math.min(0.76, powerNorm() * 0.68);
-          g.y += (targetY - g.y) * Math.min(1, dt * 4.5);
+          g.y += (targetY - g.y) * Math.min(1, dt * 5.5);
           g.dist += spd * dt;
 
           if (g.dist < g.targetDist - 420) {
@@ -1113,56 +891,70 @@
         drawCockpitView(w, h, g.y, rower.watts, pct, g.runwayZ !== null, ts);
       },
 
-      // 8. ALIEN BLASTER — Row Harder to Fire More Lasers!
+      // 2. ALIEN BLASTER — No Steering! Straight Center Assault + Power Multi-Shot
       aliens(dt, ts) {
         const w = canvas.width, h = canvas.height, hy = h * 0.34;
         if (running) {
           g.elapsed += dt;
           g.waveSpeed = (isHard() ? 0.26 : 0.18) + g.elapsed * (isHard() ? 0.012 : 0.007);
-          const spawnInterval = Math.max(isHard() ? 0.32 : 0.48, (isHard() ? 1.15 : 1.5) - g.elapsed * 0.02);
+          const spawnInterval = Math.max(isHard() ? 0.30 : 0.45, (isHard() ? 1.1 : 1.45) - g.elapsed * 0.02);
 
-          g.x += (g.targetX - g.x) * Math.min(1, dt * 9);
-
+          // Spawn UFOs coming straight down the center toward the player
           g.spawnTimer -= dt;
           if (g.spawnTimer <= 0) {
             g.spawnTimer = spawnInterval;
             g.ufos.push({
-              wx: Math.random() * 1.4 - 0.7,
-              wy: 0.25 + Math.random() * 0.38,
+              wx: (Math.random() * 0.24 - 0.12), // Tight center lane straight at the cockpit
+              wy: 0.28 + Math.random() * 0.12,
               wz: 1.0,
+              hp: isHard() && Math.random() < 0.35 ? 2 : 1,
               icon: Math.random() < 0.5 ? '🛸' : '👾'
             });
           }
 
-          const fireRate = rower.watts > 10 ? Math.max(0.08, 0.55 - (rower.watts / 220) * 0.46) : 999;
+          // Rowing power controls BOTH fire rate AND how many laser shots fire per volley!
+          const shotsPerVolley = rower.watts >= 130 ? 5 : rower.watts >= 75 ? 3 : 2;
+          const fireRate = rower.watts > 8 ? Math.max(0.08, 0.52 - (rower.watts / 220) * 0.44) : 999;
+
           g.fireTimer -= dt;
           if (g.fireTimer <= 0 || rower.impulse > 0.85) {
-            if (rower.watts > 10 || rower.impulse > 0.85) {
+            if (rower.watts > 8 || rower.impulse > 0.85) {
               g.fireTimer = fireRate;
-              g.lasers.push({ wx: g.x - 0.11, wy: 0.22, wz: 0.08 });
-              g.lasers.push({ wx: g.x + 0.11, wy: 0.22, wz: 0.08 });
+              const spread = shotsPerVolley === 5 ? [-0.22, -0.11, 0, 0.11, 0.22]
+                           : shotsPerVolley === 3 ? [-0.14, 0, 0.14]
+                           : [-0.09, 0.09];
+              spread.forEach(ox => {
+                g.lasers.push({ wx: ox, wy: 0.24, wz: 0.08 });
+              });
               SFX.laser();
-              if (rower.impulse > 0.85) rower.impulse = 0.5;
+              if (rower.impulse > 0.85) rower.impulse = 0.45;
             }
           }
 
+          // Advance lasers and check hits
           for (let i = g.lasers.length - 1; i >= 0; i--) {
             const l = g.lasers[i];
-            l.wz += dt * (1.2 + rower.watts * 0.005);
+            l.wz += dt * (1.35 + rower.watts * 0.005);
             if (l.wz > 1.05) { g.lasers.splice(i, 1); continue; }
             for (let j = g.ufos.length - 1; j >= 0; j--) {
               const u = g.ufos[j];
-              if (Math.abs(l.wz - u.wz) < 0.16 && Math.abs(l.wx - u.wx) < 0.26) {
-                g.pops.push({ wx: u.wx, wy: u.wy, wz: u.wz, t: 0.35 });
-                g.ufos.splice(j, 1);
+              if (Math.abs(l.wz - u.wz) < 0.16 && Math.abs(l.wx - u.wx) < 0.28) {
                 g.lasers.splice(i, 1);
-                score += 50; valScore.textContent = score;
-                SFX.boom();
+                u.hp -= 1;
+                if (u.hp <= 0) {
+                  g.pops.push({ wx: u.wx, wy: u.wy, wz: u.wz, t: 0.35 });
+                  g.ufos.splice(j, 1);
+                  score += 50; valScore.textContent = score;
+                  SFX.boom();
+                } else {
+                  SFX.click();
+                }
                 break;
               }
             }
           }
 
+          // Advance UFOs straight toward the player
           for (let i = g.ufos.length - 1; i >= 0; i--) {
             const u = g.ufos[i];
             u.wz -= g.waveSpeed * dt;
@@ -1183,6 +975,7 @@
           }
         }
 
+        // Colorful galaxy nebula background
         const sky = ctx.createRadialGradient(w / 2, hy, 20, w / 2, hy, Math.max(w, h));
         sky.addColorStop(0, '#3a0ca3'); sky.addColorStop(0.5, '#190a40'); sky.addColorStop(1, '#070317');
         ctx.fillStyle = sky; ctx.fillRect(0, 0, w, h);
@@ -1191,180 +984,131 @@
         draw3DSprite('🪐', w * 0.16, h * 0.2, 54, 0, '#4cc9f0');
         draw3DSprite('🌙', w * 0.84, h * 0.22, 46, 0, '#f4d35e');
 
+        // Incoming UFOs
         g.ufos.sort((a,b) => b.wz - a.wz).forEach(u => {
           const p = project3D(u.wx, u.wy, u.wz, w, h, hy);
-          draw3DSprite(u.icon, p.x, p.y, 92 * p.scale, Math.sin(ts * 0.008 + u.wz * 6) * 0.12, '#72efdd');
+          draw3DSprite(u.icon, p.x, p.y, 96 * p.scale, Math.sin(ts * 0.008 + u.wz * 6) * 0.12, '#72efdd');
         });
 
+        // Laser bolts
+        const boltColor = rower.watts >= 130 ? '#f4d35e' : rower.watts >= 75 ? '#f72585' : '#38bdf8';
         g.lasers.forEach(l => {
           const p = project3D(l.wx, l.wy, l.wz, w, h, hy);
           ctx.save();
-          ctx.fillStyle = '#38bdf8';
-          ctx.shadowColor = '#38bdf8'; ctx.shadowBlur = 14;
-          ctx.beginPath(); ctx.roundRect(p.x - 5 * p.scale, p.y - 22 * p.scale, 10 * p.scale, 36 * p.scale, 5); ctx.fill();
+          ctx.fillStyle = boltColor;
+          ctx.shadowColor = boltColor; ctx.shadowBlur = 14;
+          ctx.beginPath(); ctx.roundRect(p.x - 5 * p.scale, p.y - 24 * p.scale, 10 * p.scale, 38 * p.scale, 5); ctx.fill();
           ctx.restore();
         });
 
+        // Pop bursts
         g.pops.forEach(pop => {
           const p = project3D(pop.wx, pop.wy, pop.wz, w, h, hy);
           draw3DSprite('💥', p.x, p.y, 88 * p.scale * (1.2 - pop.t), 0, '#f4d35e');
         });
 
-        const aimX = w / 2 + g.x * (w * 0.38);
+        // Fixed Center Reticle & Twin Laser Cannons
+        const cx = w / 2;
         ctx.strokeStyle = 'rgba(91,192,190,0.65)'; ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.arc(aimX, h * 0.56, 20, 0, Math.PI * 2); ctx.stroke();
-        ctx.beginPath(); ctx.moveTo(aimX - 28, h * 0.56); ctx.lineTo(aimX + 28, h * 0.56); ctx.stroke();
+        ctx.beginPath(); ctx.arc(cx, h * 0.56, 22, 0, Math.PI * 2); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(cx - 32, h * 0.56); ctx.lineTo(cx + 32, h * 0.56); ctx.stroke();
 
         ctx.fillStyle = '#334155';
-        ctx.fillRect(aimX - 64, h * 0.78, 22, h * 0.24);
-        ctx.fillRect(aimX + 42, h * 0.78, 22, h * 0.24);
-        ctx.fillStyle = rower.watts > 20 ? '#38bdf8' : '#64748b';
-        ctx.fillRect(aimX - 59, h * 0.76, 12, 16);
-        ctx.fillRect(aimX + 47, h * 0.76, 12, 16);
+        ctx.fillRect(cx - 64, h * 0.78, 22, h * 0.24);
+        ctx.fillRect(cx + 42, h * 0.78, 22, h * 0.24);
+        ctx.fillStyle = rower.watts > 12 ? boltColor : '#64748b';
+        ctx.fillRect(cx - 59, h * 0.76, 12, 16);
+        ctx.fillRect(cx + 47, h * 0.76, 12, 16);
 
+        // Shield Lives & Weapon Tier HUD
         ctx.fillStyle = 'rgba(7,13,31,0.75)';
-        ctx.beginPath(); ctx.roundRect(14, 14, 170, 32, 8); ctx.fill();
+        ctx.beginPath(); ctx.roundRect(14, 14, 175, 32, 8); ctx.fill();
         ctx.fillStyle = '#f4d35e'; ctx.font = 'bold 16px sans-serif'; ctx.textAlign = 'left';
         ctx.fillText(`Shields: ${'🛡️'.repeat(Math.max(0, g.lives))}`, 24, 36);
+
+        const tierLabel = rower.watts >= 130 ? '⚡ 5-SHOT BARRAGE' : rower.watts >= 75 ? '🔥 3-SHOT SPREAD' : '🔹 TWIN LASERS';
+        ctx.fillStyle = 'rgba(7,13,31,0.75)';
+        ctx.beginPath(); ctx.roundRect(w - 189, 14, 175, 32, 8); ctx.fill();
+        ctx.fillStyle = boltColor; ctx.font = 'bold 13px sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText(tierLabel, w - 101, 35);
       },
 
-      // 9. TARGET ZONE
-      target(dt) {
-        const w = canvas.width, h = canvas.height, hy = h * 0.36;
-        const inZone = rower.watts >= g.zoneMin && rower.watts <= g.zoneMax;
+      // 3. TUG OF WAR
+      tug(dt) {
+        const w = canvas.width, h = canvas.height, hy = h * 0.38;
         if (running) {
-          if (inZone) {
-            g.progress += (isHard() ? 18 : 25) * dt;
-            zoneTickTimer -= dt; if (zoneTickTimer <= 0) { SFX.zone(); zoneTickTimer = 0.25; }
-          }
-          score = Math.min(100, Math.floor(g.progress)); valScore.textContent = score + '%';
-          if (g.progress >= 100) return finishGame('🎯 BULLSEYE!', `Mastered the ${g.zoneMin}–${g.zoneMax}W zone!`, true);
+          const pull = (rower.watts * 0.35 + rower.impulse * 28) - (isHard() ? 32 : 16);
+          g.pos = Math.max(-100, Math.min(100, g.pos + pull * dt));
+          score = Math.max(0, Math.round(g.pos)); valScore.textContent = score;
+          if (g.pos >= 100) return finishGame('💪 YOU WON THE TUG!', `Out-pulled the robot on <strong>${difficulty.toUpperCase()}</strong>!`, true);
+          if (g.pos <= -100 && !demoMode) return finishGame('Robot Pulled You! 🤖', 'Bigger strokes next round!', false);
         }
         const sky = ctx.createLinearGradient(0, 0, 0, hy);
-        sky.addColorStop(0, '#4ea8de'); sky.addColorStop(1, '#e0f7fa');
+        sky.addColorStop(0, '#48cae4'); sky.addColorStop(1, '#caf0f8');
         ctx.fillStyle = sky; ctx.fillRect(0, 0, w, hy);
-        drawSun(w * 0.2, hy * 0.35, 28);
-        drawCloud(w * 0.72, hy * 0.3, 36);
-        drawHills(w, hy, '#6c757d', 58, 0.006, 0.4);
-        drawHills(w, hy, '#52b788', 28, 0.01, 1.5);
-        const field = ctx.createLinearGradient(0, hy, 0, h);
-        field.addColorStop(0, '#40916c'); field.addColorStop(1, '#1b4332');
-        ctx.fillStyle = field; ctx.fillRect(0, hy, w, h - hy);
+        drawSun(w * 0.85, hy * 0.35, 28);
+        drawCloud(w * 0.25, hy * 0.32, 34); drawCloud(w * 0.62, hy * 0.28, 30);
+        drawHills(w, hy, '#74c69d', 36, 0.008, 1);
+        const lawn = ctx.createLinearGradient(0, hy, 0, h);
+        lawn.addColorStop(0, '#52b788'); lawn.addColorStop(1, '#2d6a4f');
+        ctx.fillStyle = lawn; ctx.fillRect(0, hy, w, h - hy);
+        drawPineTree(w * 0.1, hy + 28, 65); drawPineTree(w * 0.9, hy + 28, 65);
+        ctx.strokeStyle = 'rgba(255,255,255,0.75)'; ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.moveTo(w * 0.15, h * 0.62); ctx.lineTo(w * 0.85, h * 0.62); ctx.stroke();
 
-        const bw = w * 0.75, bx = w * 0.125, by = h * 0.52;
-        ctx.fillStyle = 'rgba(19,28,54,0.85)'; ctx.fillRect(bx, by, bw, 42);
-        const maxW = 160;
-        ctx.fillStyle = inZone ? '#2a9d8f' : '#3a7d44';
-        if (inZone) { ctx.shadowColor = '#2a9d8f'; ctx.shadowBlur = 16; }
-        ctx.fillRect(bx + (g.zoneMin/maxW)*bw, by, ((g.zoneMax-g.zoneMin)/maxW)*bw, 42);
-        ctx.shadowBlur = 0;
-        ctx.fillStyle = '#f4d35e';
-        ctx.fillRect(bx + Math.min(1, rower.watts/maxW)*bw - 6, by - 12, 12, 66);
-        ctx.fillStyle = '#fff'; ctx.font = 'bold 22px sans-serif'; ctx.textAlign = 'center';
-        ctx.fillText(`Hold ${g.zoneMin}W – ${g.zoneMax}W! (${Math.round(g.progress)}%)`, w/2, by - 36);
+        const flagZ = 0.45 - (g.pos / 100) * 0.25;
+        const rp = project3D(0, 0.1, 0.78, w, h, hy);
+        const fp = project3D(0, 0.1, flagZ, w, h, hy);
+        const kp = project3D(0, 0.08, 0.08, w, h, hy);
+        ctx.strokeStyle = '#d4a373'; ctx.lineWidth = 9;
+        ctx.beginPath(); ctx.moveTo(rp.x, rp.y); ctx.lineTo(kp.x, kp.y); ctx.stroke();
+        draw3DSprite('🤖', rp.x, rp.y, 120 * rp.scale);
+        draw3DSprite('🚩', fp.x, fp.y - 16 * fp.scale, 80 * fp.scale, 0, '#e76f51');
+        draw3DSprite('🧒', kp.x, kp.y, 76);
       },
 
-      // 10. METEOR DODGE
-      meteor(dt) {
-        const w = canvas.width, h = canvas.height, hy = h * 0.42;
-        if (running) {
-          g.scroll += dt * 0.5;
-          g.x += (g.targetX - g.x) * Math.min(1, dt * 8);
-          g.shield = rower.watts > (isHard() ? 90 : 50) ? 0.6 : Math.max(0, g.shield - dt);
-          score += Math.floor(dt * 20); valScore.textContent = score;
-          g.timer -= dt;
-          if (g.timer <= 0) {
-            g.timer = isHard() ? 0.5 : 0.85;
-            g.rocks.push({ wx: Math.random()*1.5-0.75, wz: 1.0 });
-          }
-          for (let i = g.rocks.length - 1; i >= 0; i--) {
-            const r = g.rocks[i]; r.wz -= (isHard() ? 0.55 : 0.38) * dt;
-            if (r.wz < 0.14 && r.wz > 0.04 && Math.abs(r.wx - g.x) < 0.25) {
-              if (g.shield > 0) { score += 40; SFX.shield(); g.rocks.splice(i, 1); }
-              else if (!demoMode) return finishGame('Shield Down! ☄️', `Score: <strong>${score}</strong>`, false);
-            } else if (r.wz < 0.01) g.rocks.splice(i, 1);
-          }
-        }
-        const sky = ctx.createLinearGradient(0, 0, 0, h);
-        sky.addColorStop(0, '#10002b'); sky.addColorStop(0.45, '#3c096c'); sky.addColorStop(1, '#240046');
-        ctx.fillStyle = sky; ctx.fillRect(0, 0, w, h);
-        draw3DSprite('🌙', w * 0.22, hy * 0.45, 52, 0, '#ffe66d');
-        draw3DSprite('🪐', w * 0.78, hy * 0.4, 58, 0, '#4cc9f0');
-        ctx.fillStyle = 'rgba(76,201,240,0.12)';
-        ctx.fillRect(0, hy, w, h - hy);
-        g.rocks.sort((a,b)=>b.wz-a.wz).forEach(r => {
-          const p = project3D(r.wx, 0.12, r.wz, w, h, hy);
-          draw3DSprite('☄️', p.x, p.y, 78 * p.scale, g.scroll * 5, '#e76f51');
-        });
-        const sp = project3D(g.x, 0.08, 0.09, w, h, hy);
-        if (g.shield > 0) draw3DHoop(sp.x, sp.y, 48, '#5bc0be');
-        draw3DSprite('🛸', sp.x, sp.y, 70, (g.targetX - g.x) * 0.4, '#5bc0be');
-      },
-
-      // 11. FROG HOPPER
-      frog(dt) {
+      // 4. RIVER DASH — First-Person Boat Captain View
+      river(dt, ts) {
         const w = canvas.width, h = canvas.height, hy = h * 0.34;
-        if (running && rower.impulse > 0.7) {
-          g.pad += rower.watts > (isHard() ? 100 : 60) ? 2 : 1;
-          rower.impulse = 0; g.hop = 1.0; SFX.hop();
-          score = g.pad; valScore.textContent = `${g.pad}/${g.target}`;
-          if (g.pad >= g.target) return finishGame('🐸 RIBBIT! YOU WIN!', `Crossed all <strong>${g.target}</strong> lily pads!`, true);
-        }
-        g.hop = Math.max(0, g.hop - dt * 4);
-        drawSkyAndWater(w, h, hy, g.pad * 0.1, '#72efdd', '#e0fbfc', '#00b4d8', '#028090', 'rgba(255,255,255,0.28)');
-        drawSun(w * 0.82, hy * 0.35, 28);
-        drawCloud(w * 0.28, hy * 0.3, 32);
-        drawHills(w, hy, '#52b788', 32, 0.008, 0.9);
-        draw3DSprite('🌾', w * 0.08, h * 0.75, 58); draw3DSprite('🌾', w * 0.92, h * 0.72, 58);
-        for (let i = Math.min(g.target, g.pad + 6); i >= g.pad; i--) {
-          const pz = 0.09 + (i - g.pad) * 0.16;
-          const p = project3D(0, 0, pz, w, h, hy);
-          draw3DSprite(i === g.target ? '👑' : '🟢', p.x, p.groundY, 74 * p.scale, 0, i === g.target ? '#f4d35e' : null);
-        }
-        const fp = project3D(0, Math.sin(g.hop * Math.PI) * 0.28, 0.09, w, h, hy);
-        draw3DSprite('🐸', fp.x, fp.y, 78);
-      },
-
-      // 12. DINO CHOMP
-      dino(dt) {
-        const w = canvas.width, h = canvas.height, hy = h * 0.36;
-        const spd = 0.32 + rower.watts * 0.0022;
+        const spd = 0.28 + (rower.watts * 0.0025) + (rower.impulse * 0.14);
         if (running) {
           g.scroll += spd * dt * 0.8;
-          g.x += (g.targetX - g.x) * Math.min(1, dt * 8);
+          g.oarPhase += dt * (1.2 + rower.watts * 0.05 + rower.impulse * 4);
+          g.x += (g.targetX - g.x) * Math.min(1, dt * 9);
+          score += Math.floor(spd * dt * 60); valScore.textContent = score;
           g.timer -= dt;
           if (g.timer <= 0) {
-            g.timer = isHard() ? 0.65 : 0.95;
-            g.apples.push({ wx: Math.random()*1.4-0.7, wz: 1.0 });
+            g.timer = isHard() ? 0.55 : 0.9;
+            g.items.push({ wx: (Math.random() * 1.4 - 0.7), wz: 1.0, star: Math.random() < 0.45 });
           }
-          for (let i = g.apples.length - 1; i >= 0; i--) {
-            const a = g.apples[i]; a.wz -= spd * dt;
-            if (a.wz < 0.14 && a.wz > 0.04 && Math.abs(a.wx - g.x) < 0.26) {
-              score += 25; valScore.textContent = score; SFX.score(); g.apples.splice(i, 1);
-            } else if (a.wz < 0.01) g.apples.splice(i, 1);
+          for (let i = g.items.length - 1; i >= 0; i--) {
+            const it = g.items[i]; it.wz -= spd * dt;
+            if (it.wz < 0.18 && it.wz > 0.05 && Math.abs(it.wx - g.x) < 0.26) {
+              if (it.star) { score += 100; SFX.score(); g.items.splice(i, 1); }
+              else if (!demoMode) return finishGame('Hit a Log! 🪵', `Score: <strong>${score}</strong>`, false);
+            } else if (it.wz < 0.01) g.items.splice(i, 1);
           }
-          if (score >= (isHard() ? 400 : 250)) return finishGame('🦖 DINO IS FULL!', `Yum! Final Score: <strong>${score}</strong>`, true);
         }
-        const sky = ctx.createLinearGradient(0, 0, 0, hy);
-        sky.addColorStop(0, '#48cae4'); sky.addColorStop(1, '#fff3b0');
-        ctx.fillStyle = sky; ctx.fillRect(0, 0, w, hy);
-        drawSun(w * 0.78, hy * 0.36, 30);
-        ctx.fillStyle = '#6c757d';
-        ctx.beginPath(); ctx.moveTo(w*0.2, hy); ctx.lineTo(w*0.32, hy*0.35); ctx.lineTo(w*0.44, hy); ctx.closePath(); ctx.fill();
-        drawCloud(w * 0.32, hy * 0.26, 26);
-        drawHills(w, hy, '#80ed99', 36, 0.009, 0.3);
-        const grass = ctx.createLinearGradient(0, hy, 0, h);
-        grass.addColorStop(0, '#57cc99'); grass.addColorStop(1, '#2d6a4f');
-        ctx.fillStyle = grass; ctx.fillRect(0, hy, w, h - hy);
-        draw3DSprite('🌴', w * 0.1, h * 0.56, 62); draw3DSprite('🌴', w * 0.9, h * 0.56, 62);
-        g.apples.sort((a,b)=>b.wz-a.wz).forEach(a => {
-          const p = project3D(a.wx, 0.08, a.wz, w, h, hy);
-          draw3DShadow(p.x, p.groundY, 22 * p.scale, 8 * p.scale);
-          draw3DSprite('🍎', p.x, p.y, 68 * p.scale);
+        drawSkyAndWater(w, h, hy, g.scroll, '#4ea8de', '#caf0f8', '#0096c7', '#023e8a', 'rgba(255,255,255,0.3)');
+        drawSun(w * 0.82, hy * 0.38, 28);
+        drawCloud(w * 0.22, hy * 0.35, 34); drawCloud(w * 0.58, hy * 0.26, 28);
+        drawHills(w, hy, '#52b788', 42, 0.007, 0.5);
+        ctx.fillStyle = '#40916c';
+        ctx.beginPath(); ctx.moveTo(0, hy); ctx.lineTo(w * 0.22, hy); ctx.lineTo(0, h); ctx.closePath(); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(w, hy); ctx.lineTo(w * 0.78, hy); ctx.lineTo(w, h); ctx.closePath(); ctx.fill();
+        for (let i = 0; i < 4; i++) {
+          const z = ((i / 4) - (g.scroll % 0.25) + 1) % 1;
+          const lp = project3D(-1.35, 0, z + 0.06, w, h, hy);
+          const rp = project3D(1.35, 0, z + 0.06, w, h, hy);
+          drawPineTree(lp.x, lp.groundY, 130 * lp.scale);
+          drawPineTree(rp.x, rp.groundY, 130 * rp.scale);
+        }
+        g.items.sort((a,b) => b.wz - a.wz).forEach(it => {
+          const p = project3D(it.wx - g.x * 0.65, 0.05, it.wz, w, h, hy);
+          draw3DShadow(p.x, p.groundY, 34 * p.scale, 10 * p.scale);
+          draw3DSprite(it.star ? '⭐' : '🪵', p.x, p.y, 76 * p.scale, 0, it.star ? '#f4d35e' : null);
         });
-        const dp = project3D(g.x, 0.06, 0.09, w, h, hy);
-        draw3DShadow(dp.x, dp.groundY + 6, 36, 11);
-        draw3DSprite('🦖', dp.x, dp.y, 82, (g.targetX - g.x) * 0.35);
+        drawBoatCaptainView(w, h, g.targetX - g.x, g.oarPhase, ts);
       }
     };
 

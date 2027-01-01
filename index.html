@@ -274,10 +274,10 @@
     ];
 
     // ==========================================
-    // 2. BLUETOOTH FTMS + DEMO MODE (BLUEFY FIX)
+    // 2. BLUETOOTH FTMS + DEMO MODE (128-BIT UUID FIX)
     // ==========================================
-    const FTMS_SERVICE = 0x1826;
-    const ROWING_DATA_CHAR = 0x2AD1;
+    const FTMS_SERVICE = '00001826-0000-1000-8000-00805f9b34fb';
+    const ROWING_DATA_CHAR = '00002ad1-0000-1000-8000-00805f9b34fb';
     let btDevice = null;
     let demoMode = false;
     let demoTimer = 0;
@@ -1118,13 +1118,11 @@
         const w = canvas.width, h = canvas.height, hy = h * 0.34;
         if (running) {
           g.elapsed += dt;
-          // UFOs speed up and spawn faster as time goes on!
           g.waveSpeed = (isHard() ? 0.26 : 0.18) + g.elapsed * (isHard() ? 0.012 : 0.007);
           const spawnInterval = Math.max(isHard() ? 0.32 : 0.48, (isHard() ? 1.15 : 1.5) - g.elapsed * 0.02);
 
           g.x += (g.targetX - g.x) * Math.min(1, dt * 9);
 
-          // Spawn incoming UFOs
           g.spawnTimer -= dt;
           if (g.spawnTimer <= 0) {
             g.spawnTimer = spawnInterval;
@@ -1136,13 +1134,11 @@
             });
           }
 
-          // Rowing power controls laser fire rate!
           const fireRate = rower.watts > 10 ? Math.max(0.08, 0.55 - (rower.watts / 220) * 0.46) : 999;
           g.fireTimer -= dt;
           if (g.fireTimer <= 0 || rower.impulse > 0.85) {
             if (rower.watts > 10 || rower.impulse > 0.85) {
               g.fireTimer = fireRate;
-              // Twin laser bolts from left and right cannons
               g.lasers.push({ wx: g.x - 0.11, wy: 0.22, wz: 0.08 });
               g.lasers.push({ wx: g.x + 0.11, wy: 0.22, wz: 0.08 });
               SFX.laser();
@@ -1150,7 +1146,6 @@
             }
           }
 
-          // Move lasers forward into 3D space
           for (let i = g.lasers.length - 1; i >= 0; i--) {
             const l = g.lasers[i];
             l.wz += dt * (1.2 + rower.watts * 0.005);
@@ -1168,7 +1163,6 @@
             }
           }
 
-          // Move UFOs toward the player
           for (let i = g.ufos.length - 1; i >= 0; i--) {
             const u = g.ufos[i];
             u.wz -= g.waveSpeed * dt;
@@ -1183,14 +1177,12 @@
             }
           }
 
-          // Decay pop explosions
           for (let i = g.pops.length - 1; i >= 0; i--) {
             g.pops[i].t -= dt;
             if (g.pops[i].t <= 0) g.pops.splice(i, 1);
           }
         }
 
-        // Kid-safe colorful galaxy background
         const sky = ctx.createRadialGradient(w / 2, hy, 20, w / 2, hy, Math.max(w, h));
         sky.addColorStop(0, '#3a0ca3'); sky.addColorStop(0.5, '#190a40'); sky.addColorStop(1, '#070317');
         ctx.fillStyle = sky; ctx.fillRect(0, 0, w, h);
@@ -1199,13 +1191,11 @@
         draw3DSprite('🪐', w * 0.16, h * 0.2, 54, 0, '#4cc9f0');
         draw3DSprite('🌙', w * 0.84, h * 0.22, 46, 0, '#f4d35e');
 
-        // Draw incoming UFOs
         g.ufos.sort((a,b) => b.wz - a.wz).forEach(u => {
           const p = project3D(u.wx, u.wy, u.wz, w, h, hy);
           draw3DSprite(u.icon, p.x, p.y, 92 * p.scale, Math.sin(ts * 0.008 + u.wz * 6) * 0.12, '#72efdd');
         });
 
-        // Draw laser blasts
         g.lasers.forEach(l => {
           const p = project3D(l.wx, l.wy, l.wz, w, h, hy);
           ctx.save();
@@ -1215,19 +1205,16 @@
           ctx.restore();
         });
 
-        // Draw pop bursts
         g.pops.forEach(pop => {
           const p = project3D(pop.wx, pop.wy, pop.wz, w, h, hy);
           draw3DSprite('💥', p.x, p.y, 88 * p.scale * (1.2 - pop.t), 0, '#f4d35e');
         });
 
-        // First-person Starfighter Cockpit Canopy & Aim Reticle
         const aimX = w / 2 + g.x * (w * 0.38);
         ctx.strokeStyle = 'rgba(91,192,190,0.65)'; ctx.lineWidth = 2;
         ctx.beginPath(); ctx.arc(aimX, h * 0.56, 20, 0, Math.PI * 2); ctx.stroke();
         ctx.beginPath(); ctx.moveTo(aimX - 28, h * 0.56); ctx.lineTo(aimX + 28, h * 0.56); ctx.stroke();
 
-        // Twin Laser Cannons
         ctx.fillStyle = '#334155';
         ctx.fillRect(aimX - 64, h * 0.78, 22, h * 0.24);
         ctx.fillRect(aimX + 42, h * 0.78, 22, h * 0.24);
@@ -1235,7 +1222,6 @@
         ctx.fillRect(aimX - 59, h * 0.76, 12, 16);
         ctx.fillRect(aimX + 47, h * 0.76, 12, 16);
 
-        // Shield Lives HUD
         ctx.fillStyle = 'rgba(7,13,31,0.75)';
         ctx.beginPath(); ctx.roundRect(14, 14, 170, 32, 8); ctx.fill();
         ctx.fillStyle = '#f4d35e'; ctx.font = 'bold 16px sans-serif'; ctx.textAlign = 'left';

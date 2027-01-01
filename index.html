@@ -62,7 +62,7 @@
     button.hard-on { background: var(--hard); color: #fff; }
     button.demo-on { background: var(--demo); color: #fff; box-shadow: 0 0 12px rgba(155,93,229,0.6); }
 
-    #status { font-size: 0.72rem; padding: 4px 8px; border-radius: 99px; background: #30425f; }
+    #status { font-size: 0.72rem; padding: 4px 8px; border-radius: 99px; background: #30425f; max-width: 260px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     #status.connected { background: var(--easy); }
     #status.demo { background: var(--demo); }
 
@@ -309,7 +309,7 @@
       try {
         statusEl.textContent = 'Scanning...';
         btDevice = await navigator.bluetooth.requestDevice({
-          filters: [{ services: [FTMS_SERVICE] }],
+          acceptAllDevices: true,
           optionalServices: [FTMS_SERVICE]
         });
         btDevice.addEventListener('gattserverdisconnected', () => {
@@ -328,8 +328,8 @@
         statusEl.className = 'connected';
         SFX.score();
       } catch (e) {
-        statusEl.textContent = demoMode ? 'Demo Active' : 'BT Error';
-        statusEl.className = demoMode ? 'demo' : '';
+        statusEl.textContent = e.name + ': ' + e.message;
+        statusEl.className = '';
       }
     }
 
@@ -388,14 +388,12 @@
       ctx.fillStyle = floor; ctx.fillRect(0, horizonY, w, h - horizonY);
 
       ctx.strokeStyle = lineColor; ctx.lineWidth = 1.5;
-      // Vertical vanishing lines
       for (let i = -8; i <= 8; i++) {
         ctx.beginPath();
         ctx.moveTo(w / 2 + i * 24, horizonY);
         ctx.lineTo(w / 2 + i * 190, h);
         ctx.stroke();
       }
-      // Horizontal depth lines
       for (let z = 0; z < 10; z++) {
         const p = ((z + (offset % 1)) / 10);
         const y = horizonY + Math.pow(p, 2.2) * (h - horizonY);
@@ -415,16 +413,13 @@
     function draw3DRing(x, y, r, color = '#f4d35e') {
       ctx.save();
       ctx.translate(x, y);
-      // Outer depth ring
       ctx.strokeStyle = 'rgba(0,0,0,0.45)';
       ctx.lineWidth = 9;
       ctx.beginPath(); ctx.ellipse(4, 4, r * 0.52, r, 0, 0, Math.PI * 2); ctx.stroke();
-      // Main glowing 3D torus
       ctx.strokeStyle = color;
       ctx.lineWidth = 6;
       ctx.shadowColor = color; ctx.shadowBlur = 14;
       ctx.beginPath(); ctx.ellipse(0, 0, r * 0.52, r, 0, 0, Math.PI * 2); ctx.stroke();
-      // Specular highlight
       ctx.strokeStyle = 'rgba(255,255,255,0.75)';
       ctx.lineWidth = 2;
       ctx.beginPath(); ctx.ellipse(-1, -1, r * 0.44, r * 0.88, 0, Math.PI * 1.1, Math.PI * 1.85); ctx.stroke();
@@ -553,9 +548,7 @@
 
       if (demoMode && running) {
         demoTimer -= dt;
-        // Smooth wave power for plane/sub/target + periodic strokes
         if (activeGame === 'plane' && g.runwayX !== null) {
-          // Demo pilot smoothly glides down to land on the runway!
           rower.watts = Math.max(0, rower.watts - dt * 95);
         } else if (demoTimer <= 0) {
           demoTimer = 1.05 + Math.random() * 0.4;
@@ -566,7 +559,6 @@
           if (activeGame !== 'frog') SFX.stroke();
           updateHUD();
         }
-        // Demo gentle auto-steering for dodge games
         if (g.targetY !== undefined) g.targetY = 0.5 + Math.sin(ts * 0.0018) * 0.25;
       }
 
@@ -780,10 +772,8 @@
 
         g.clouds.forEach(c => draw3DSprite('☁️', c.x * w, c.y * h, 40 * c.z));
 
-        // 3D Ground plane
         draw3DPerspectiveGrid(w, h, groundY * h, g.wave, 'rgba(255,255,255,0.2)', 'rgba(0,0,0,0)', '#2d6a4f');
 
-        // 3D Runway
         if (g.runwayX !== null) {
           const ry = groundY * h + 2, rwWidth = 300;
           ctx.fillStyle = '#263238';

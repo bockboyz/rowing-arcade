@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Q1S Kids Arcade 3D — Themed Landscapes</title>
+  <title>Q1S Kids Arcade 3D — 12 Games!</title>
   <style>
     :root {
       --bg: #070d1f;
@@ -175,8 +175,8 @@
 
     <!-- Game Picker Menu -->
     <div id="menuOverlay" class="overlay">
-      <h1>3D Third-Person Arcade</h1>
-      <p>Steer left/right by dragging the screen (or Arrow Keys) and row to power speed, altitude, shields, and jumps! Tap <strong>🤖 Demo</strong> to preview.</p>
+      <h1>3D Kids Arcade — 12 Games</h1>
+      <p>Steer left/right by dragging the screen (or Arrow Keys) and row to power speed, lasers, oars, altitude, shields, and jumps! Tap <strong>🤖 Demo</strong> to preview.</p>
       <div class="game-grid" id="gameGrid"></div>
     </div>
 
@@ -228,6 +228,8 @@
     const SFX = {
       click:  () => playTone(520, 680, 0.06, 'sine', 0.08),
       stroke: () => playTone(170, 310, 0.09, 'triangle', 0.07),
+      laser:  () => playTone(980, 260, 0.09, 'sawtooth', 0.05),
+      boom:   () => playTone(210, 65, 0.16, 'triangle', 0.11),
       score:  () => { playTone(587, 880, 0.09, 'sine', 0.12); playTone(880, 1175, 0.12, 'sine', 0.12, 0.06); },
       shield: () => playTone(400, 760, 0.14, 'triangle', 0.11),
       hop:    () => playTone(260, 560, 0.13, 'sine', 0.12),
@@ -254,16 +256,17 @@
     };
 
     // ==========================================
-    // 1. GAMES CATALOG
+    // 1. GAMES CATALOG (12 GAMES)
     // ==========================================
     const GAMES = [
-      { id: 'river',   emoji: '🛶', title: 'River Dash',    desc: 'Steer down 3D rapids' },
+      { id: 'river',   emoji: '🛶', title: 'River Dash',    desc: 'Captain view inside boat' },
       { id: 'dragon',  emoji: '🐉', title: 'Dragon Race',   desc: '3D chase lane sprint' },
       { id: 'balloon', emoji: '🎈', title: 'Balloon Pop',   desc: 'Power lifts to the sky' },
       { id: 'tug',     emoji: '🤖', title: 'Power Tug',     desc: '3D park tug-of-war' },
       { id: 'rocket',  emoji: '🚀', title: 'Rocket Launch', desc: 'Warp into 3D space' },
       { id: 'sub',     emoji: '🟡', title: 'Submarine Dive',desc: 'Dive through 3D hoops' },
-      { id: 'plane',   emoji: '✈️', title: 'Sky Pilot',     desc: 'Fly & land on 3D runway' },
+      { id: 'plane',   emoji: '✈️', title: 'Sky Pilot',     desc: 'Cockpit view & runway' },
+      { id: 'aliens',  emoji: '👾', title: 'Alien Blaster', desc: 'Row harder to fire lasers!' },
       { id: 'target',  emoji: '🎯', title: 'Target Zone',   desc: 'Hold glowing power' },
       { id: 'meteor',  emoji: '☄️', title: 'Meteor Dodge',  desc: '3D star-tunnel shield' },
       { id: 'frog',    emoji: '🐸', title: 'Frog Hopper',   desc: 'Hop toward the crown' },
@@ -307,7 +310,6 @@
     async function connectBT() {
       try {
         statusEl.textContent = 'Scanning...';
-        // First line in click handler so Bluefy never blocks the popup!
         btDevice = await navigator.bluetooth.requestDevice({
           acceptAllDevices: true,
           optionalServices: [FTMS_SERVICE]
@@ -345,7 +347,7 @@
         const sc = v.getUint16(i, true);
         if (sc > rower.lastStrokeCount) {
           rower.impulse = 1.0;
-          if (running && activeGame !== 'frog') SFX.stroke();
+          if (running && activeGame !== 'frog' && activeGame !== 'aliens') SFX.stroke();
         }
         rower.lastStrokeCount = sc;
         rower.strokes = sc;
@@ -365,7 +367,7 @@
       rower.spm = Math.min(48, Math.max(20, rower.spm + 7));
       rower.watts = Math.min(260, Math.max(45, rower.watts + 40));
       rower.impulse = 1.0;
-      if (activeGame !== 'frog') SFX.stroke();
+      if (activeGame !== 'frog' && activeGame !== 'aliens') SFX.stroke();
       updateHUD();
     }
 
@@ -378,7 +380,7 @@
     }
 
     // ==========================================
-    // 3. THIRD-PERSON 3D PROJECTION & LANDSCAPES
+    // 3. 3D PROJECTION & LANDSCAPES
     // ==========================================
     function project3D(wx, wy, wz, w, h, horizonY) {
       const z = Math.max(0.04, wz);
@@ -445,7 +447,6 @@
       water.addColorStop(0, waterTop); water.addColorStop(1, waterBot);
       ctx.fillStyle = water; ctx.fillRect(0, hy, w, h - hy);
 
-      // Gentle scrolling wave ripples
       ctx.strokeStyle = waveColor; ctx.lineWidth = 2;
       for (let i = 0; i < 8; i++) {
         const z = ((i / 8) - (scroll % 0.125) + 1) % 1;
@@ -487,6 +488,193 @@
       ctx.font = `${Math.max(10, size)}px sans-serif`;
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.fillText(emoji, 0, 0);
+      ctx.restore();
+    }
+
+    // --- FIRST-PERSON BOAT CAPTAIN OVERLAY (RIVER DASH) ---
+    function drawBoatCaptainView(w, h, steerOffset, oarPhase, ts) {
+      ctx.save();
+      const bob = Math.sin(ts * 0.005) * 4 + rower.impulse * 6;
+      const bx = w / 2 + steerOffset * 48;
+      const baseY = h + bob;
+
+      ctx.fillStyle = 'rgba(255,255,255,0.55)';
+      for (let side of [-1, 1]) {
+        const spX = bx + side * 68;
+        const spY = h * 0.80 + bob;
+        ctx.beginPath();
+        ctx.ellipse(spX, spY, 18 + rower.impulse * 18, 6 + rower.impulse * 6, side * 0.45, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      const pull = Math.sin(oarPhase) * 0.45;
+      for (let side of [-1, 1]) {
+        ctx.save();
+        ctx.translate(bx + side * (w * 0.25), h * 0.90 + bob);
+        ctx.rotate(side * (0.28 + pull));
+        ctx.strokeStyle = '#6c4223'; ctx.lineWidth = 10; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(-side * 10, 12); ctx.lineTo(side * (w * 0.26), -32); ctx.stroke();
+        ctx.fillStyle = '#a46432';
+        ctx.beginPath(); ctx.ellipse(side * (w * 0.28), -36, 30, 11, side * -0.1, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      }
+
+      const hullGrad = ctx.createLinearGradient(0, h * 0.72, 0, h);
+      hullGrad.addColorStop(0, '#a46432'); hullGrad.addColorStop(1, '#543018');
+      ctx.fillStyle = hullGrad;
+      ctx.beginPath();
+      ctx.moveTo(bx - 16, h * 0.74 + bob);
+      ctx.quadraticCurveTo(bx - w * 0.36, h * 0.84 + bob, bx - w * 0.56, baseY + 20);
+      ctx.lineTo(bx + w * 0.56, baseY + 20);
+      ctx.quadraticCurveTo(bx + w * 0.36, h * 0.84 + bob, bx + 16, h * 0.74 + bob);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = '#734424';
+      ctx.beginPath();
+      ctx.moveTo(bx - 6, h * 0.78 + bob);
+      ctx.quadraticCurveTo(bx - w * 0.29, h * 0.87 + bob, bx - w * 0.46, baseY + 20);
+      ctx.lineTo(bx + w * 0.46, baseY + 20);
+      ctx.quadraticCurveTo(bx + w * 0.29, h * 0.87 + bob, bx + 6, h * 0.78 + bob);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.strokeStyle = 'rgba(0,0,0,0.32)'; ctx.lineWidth = 2;
+      for (let i = -3; i <= 3; i++) {
+        ctx.beginPath();
+        ctx.moveTo(bx + i * 2, h * 0.79 + bob);
+        ctx.lineTo(bx + i * (w * 0.12), baseY + 20);
+        ctx.stroke();
+      }
+
+      ctx.fillStyle = '#c07f45';
+      ctx.beginPath();
+      ctx.moveTo(bx - 18, h * 0.735 + bob);
+      ctx.lineTo(bx + 18, h * 0.735 + bob);
+      ctx.lineTo(bx + 72, h * 0.82 + bob);
+      ctx.lineTo(bx - 72, h * 0.82 + bob);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = '#f4d35e';
+      ctx.beginPath(); ctx.roundRect(bx - 14, h * 0.768 + bob, 28, 7, 3); ctx.fill();
+      ctx.fillRect(bx - 4, h * 0.768 + bob, 8, 12);
+
+      ctx.strokeStyle = '#d49a62'; ctx.lineWidth = 7;
+      ctx.beginPath();
+      ctx.moveTo(bx - 16, h * 0.74 + bob);
+      ctx.quadraticCurveTo(bx - w * 0.36, h * 0.84 + bob, bx - w * 0.54, baseY + 20);
+      ctx.moveTo(bx + 16, h * 0.74 + bob);
+      ctx.quadraticCurveTo(bx + w * 0.36, h * 0.84 + bob, bx + w * 0.54, baseY + 20);
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
+    // --- FIRST-PERSON AIRPLANE COCKPIT OVERLAY (SKY PILOT) ---
+    function drawGauge(cx, cy, r, label, valueText, pct, accentColor) {
+      ctx.save();
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#475569'; ctx.lineWidth = 4;
+      ctx.stroke();
+      for (let i = 0; i <= 8; i++) {
+        const ang = Math.PI * 0.75 + (i / 8) * Math.PI * 1.5;
+        ctx.strokeStyle = i >= 6 ? '#ef4444' : '#cbd5e1';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(ang) * (r * 0.72), cy + Math.sin(ang) * (r * 0.72));
+        ctx.lineTo(cx + Math.cos(ang) * (r * 0.88), cy + Math.sin(ang) * (r * 0.88));
+        ctx.stroke();
+      }
+      const nAng = Math.PI * 0.75 + Math.max(0, Math.min(1, pct)) * Math.PI * 1.5;
+      ctx.strokeStyle = accentColor; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(cx, cy);
+      ctx.lineTo(cx + Math.cos(nAng) * (r * 0.75), cy + Math.sin(nAng) * (r * 0.75));
+      ctx.stroke();
+      ctx.fillStyle = '#f8fafc';
+      ctx.beginPath(); ctx.arc(cx, cy, 4, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#94a3b8'; ctx.font = 'bold 9px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText(label, cx, cy - r * 0.25);
+      ctx.fillStyle = '#f4d35e'; ctx.font = 'bold 11px sans-serif';
+      ctx.fillText(valueText, cx, cy + r * 0.52);
+      ctx.restore();
+    }
+
+    function drawCockpitView(w, h, altNorm, watts, distPct, runwayReady, ts) {
+      ctx.save();
+      const propY = h * 0.65;
+      ctx.save();
+      ctx.translate(w / 2, propY);
+      ctx.rotate(ts * (0.015 + watts * 0.0003));
+      ctx.strokeStyle = 'rgba(255,255,255,0.28)'; ctx.lineWidth = 10; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(-w * 0.22, 0); ctx.lineTo(w * 0.22, 0); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(0, -h * 0.14); ctx.lineTo(0, h * 0.14); ctx.stroke();
+      ctx.restore();
+      ctx.fillStyle = '#dc2626';
+      ctx.beginPath(); ctx.arc(w / 2, propY, 14, 0, Math.PI * 2); ctx.fill();
+
+      const cowlGrad = ctx.createLinearGradient(0, h * 0.63, 0, h * 0.76);
+      cowlGrad.addColorStop(0, '#dc2626'); cowlGrad.addColorStop(1, '#7f1d1d');
+      ctx.fillStyle = cowlGrad;
+      ctx.beginPath();
+      ctx.moveTo(w / 2 - 44, h * 0.66);
+      ctx.lineTo(w / 2 + 44, h * 0.66);
+      ctx.lineTo(w * 0.74, h * 0.76);
+      ctx.lineTo(w * 0.26, h * 0.76);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(w / 2 - 3, h * 0.66, 6, h * 0.1);
+
+      ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 12;
+      ctx.beginPath();
+      ctx.moveTo(w * 0.12, h * 0.76); ctx.lineTo(w * 0.22, 0);
+      ctx.moveTo(w * 0.88, h * 0.76); ctx.lineTo(w * 0.78, 0);
+      ctx.stroke();
+      ctx.fillStyle = '#0f172a'; ctx.fillRect(0, 0, w, 14);
+
+      const dashY = h * 0.73;
+      const dashGrad = ctx.createLinearGradient(0, dashY, 0, h);
+      dashGrad.addColorStop(0, '#334155'); dashGrad.addColorStop(0.15, '#1e293b'); dashGrad.addColorStop(1, '#0b1120');
+      ctx.fillStyle = dashGrad;
+      ctx.beginPath();
+      ctx.moveTo(0, h);
+      ctx.lineTo(0, dashY + 26);
+      ctx.quadraticCurveTo(w / 2, dashY - 14, w, dashY + 26);
+      ctx.lineTo(w, h);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.strokeStyle = '#475569'; ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.moveTo(0, dashY + 26);
+      ctx.quadraticCurveTo(w / 2, dashY - 14, w, dashY + 26);
+      ctx.stroke();
+
+      const ahX = w / 2, ahY = h * 0.865, ahR = Math.min(44, h * 0.082);
+      ctx.save();
+      ctx.beginPath(); ctx.arc(ahX, ahY, ahR, 0, Math.PI * 2); ctx.clip();
+      const pitchShift = (altNorm - 0.42) * 32;
+      ctx.fillStyle = '#0284c7'; ctx.fillRect(ahX - ahR, ahY - ahR, ahR * 2, ahR + pitchShift);
+      ctx.fillStyle = '#92400e'; ctx.fillRect(ahX - ahR, ahY + pitchShift, ahR * 2, ahR * 2);
+      ctx.strokeStyle = '#fff'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(ahX - ahR, ahY + pitchShift); ctx.lineTo(ahX + ahR, ahY + pitchShift); ctx.stroke();
+      ctx.restore();
+      ctx.strokeStyle = '#64748b'; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.arc(ahX, ahY, ahR, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = '#facc15'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(ahX - 18, ahY); ctx.lineTo(ahX - 6, ahY); ctx.moveTo(ahX + 6, ahY); ctx.lineTo(ahX + 18, ahY); ctx.stroke();
+
+      const gR = Math.min(38, h * 0.072);
+      drawGauge(w / 2 - ahR - gR - 20, h * 0.875, gR, 'PWR', `${Math.round(watts)}W`, watts / 140, '#facc15');
+      drawGauge(w / 2 + ahR + gR + 20, h * 0.875, gR, 'ALT', `${Math.round(altNorm * 1000)}ft`, altNorm, '#38bdf8');
+
+      ctx.fillStyle = runwayReady ? '#16a34a' : '#0f172a';
+      ctx.beginPath(); ctx.roundRect(w / 2 - 90, dashY + 4, 180, 22, 6); ctx.fill();
+      ctx.fillStyle = '#ffffff'; ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText(runwayReady ? '🛬 RUNWAY AHEAD! GLIDE DOWN' : `RUNWAY: ${distPct}%`, w / 2, dashY + 19);
+
       ctx.restore();
     }
 
@@ -573,13 +761,14 @@
       endOverlay.classList.add('hidden');
       running = true;
 
-      if (id === 'river')   g = { x: 0, targetX: 0, items: [], timer: 0, scroll: 0 };
+      if (id === 'river')   g = { x: 0, targetX: 0, items: [], timer: 0, scroll: 0, oarPhase: 0 };
       if (id === 'dragon')  g = { dist: 0, aiDist: 0, finish: isHard() ? 1400 : 1000, scroll: 0 };
       if (id === 'balloon') g = { y: 0.4, items: [], timer: 0, scroll: 0 };
       if (id === 'tug')     g = { pos: 0 };
       if (id === 'rocket')  g = { alt: 0, stars: Array.from({length: 55}, () => ({ x: Math.random()*2-1, y: Math.random()*2-1, z: 0.1 + Math.random()*0.9 })) };
       if (id === 'sub')     g = { y: 0.4, rings: [], timer: 0, scroll: 0, bubbles: Array.from({length: 20}, () => ({x: Math.random(), y: Math.random(), r: 2 + Math.random()*5})) };
       if (id === 'plane')   g = { y: 0.45, dist: 0, targetDist: isHard() ? 3200 : 2200, items: [], timer: 0, runwayZ: null, scroll: 0 };
+      if (id === 'aliens')  g = { x: 0, targetX: 0, ufos: [], lasers: [], pops: [], spawnTimer: 0.8, fireTimer: 0, waveSpeed: isHard() ? 0.28 : 0.20, elapsed: 0, lives: 3 };
       if (id === 'target')  g = { progress: 0, zoneMin: isHard() ? 75 : 40, zoneMax: isHard() ? 115 : 85 };
       if (id === 'meteor')  g = { x: 0, targetX: 0, rocks: [], timer: 0, shield: 0, scroll: 0 };
       if (id === 'frog')    g = { pad: 0, target: isHard() ? 20 : 12, hop: 0 };
@@ -603,10 +792,10 @@
           rower.spm = 26 + Math.round(Math.sin(ts * 0.002) * 5);
           rower.watts = isHard() ? 95 + Math.sin(ts * 0.003) * 30 : 62 + Math.sin(ts * 0.003) * 20;
           rower.impulse = 1.0;
-          if (activeGame !== 'frog') SFX.stroke();
+          if (activeGame !== 'frog' && activeGame !== 'aliens') SFX.stroke();
           updateHUD();
         }
-        if (g.targetX !== undefined) g.targetX = Math.sin(ts * 0.0014) * 0.65;
+        if (g.targetX !== undefined) g.targetX = Math.sin(ts * 0.0016) * 0.65;
       }
 
       if (rower.impulse > 0) rower.impulse = Math.max(0, rower.impulse - dt * 2.5);
@@ -622,12 +811,13 @@
     }
 
     const RENDERERS = {
-      // 1. RIVER DASH — Sunny Forest River Landscape
-      river(dt) {
+      // 1. RIVER DASH — First-Person Boat Captain View
+      river(dt, ts) {
         const w = canvas.width, h = canvas.height, hy = h * 0.34;
         const spd = 0.28 + (rower.watts * 0.0025) + (rower.impulse * 0.14);
         if (running) {
           g.scroll += spd * dt * 0.8;
+          g.oarPhase += dt * (1.2 + rower.watts * 0.05 + rower.impulse * 4);
           g.x += (g.targetX - g.x) * Math.min(1, dt * 8);
           score += Math.floor(spd * dt * 60); valScore.textContent = score;
           g.timer -= dt;
@@ -637,7 +827,7 @@
           }
           for (let i = g.items.length - 1; i >= 0; i--) {
             const it = g.items[i]; it.wz -= spd * dt;
-            if (it.wz < 0.14 && it.wz > 0.04 && Math.abs(it.wx - g.x) < 0.24) {
+            if (it.wz < 0.18 && it.wz > 0.05 && Math.abs(it.wx - g.x) < 0.26) {
               if (it.star) { score += 100; SFX.score(); g.items.splice(i, 1); }
               else if (!demoMode) return finishGame('Hit a Log! 🪵', `Score: <strong>${score}</strong>`, false);
             } else if (it.wz < 0.01) g.items.splice(i, 1);
@@ -647,11 +837,9 @@
         drawSun(w * 0.82, hy * 0.38, 28);
         drawCloud(w * 0.22, hy * 0.35, 34); drawCloud(w * 0.58, hy * 0.26, 28);
         drawHills(w, hy, '#52b788', 42, 0.007, 0.5);
-        // Green grassy riverbanks on left and right
         ctx.fillStyle = '#40916c';
-        ctx.beginPath(); ctx.moveTo(0, hy); ctx.lineTo(w * 0.24, hy); ctx.lineTo(0, h); ctx.closePath(); ctx.fill();
-        ctx.beginPath(); ctx.moveTo(w, hy); ctx.lineTo(w * 0.76, hy); ctx.lineTo(w, h); ctx.closePath(); ctx.fill();
-        // Trees along riverbanks
+        ctx.beginPath(); ctx.moveTo(0, hy); ctx.lineTo(w * 0.22, hy); ctx.lineTo(0, h); ctx.closePath(); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(w, hy); ctx.lineTo(w * 0.78, hy); ctx.lineTo(w, h); ctx.closePath(); ctx.fill();
         for (let i = 0; i < 4; i++) {
           const z = ((i / 4) - (g.scroll % 0.25) + 1) % 1;
           const lp = project3D(-1.35, 0, z + 0.06, w, h, hy);
@@ -660,16 +848,14 @@
           drawPineTree(rp.x, rp.groundY, 130 * rp.scale);
         }
         g.items.sort((a,b) => b.wz - a.wz).forEach(it => {
-          const p = project3D(it.wx, 0.05, it.wz, w, h, hy);
-          draw3DShadow(p.x, p.groundY, 32 * p.scale, 10 * p.scale);
-          draw3DSprite(it.star ? '⭐' : '🪵', p.x, p.y, 70 * p.scale, 0, it.star ? '#f4d35e' : null);
+          const p = project3D(it.wx - g.x * 0.65, 0.05, it.wz, w, h, hy);
+          draw3DShadow(p.x, p.groundY, 34 * p.scale, 10 * p.scale);
+          draw3DSprite(it.star ? '⭐' : '🪵', p.x, p.y, 76 * p.scale, 0, it.star ? '#f4d35e' : null);
         });
-        const bp = project3D(g.x, 0.05, 0.09, w, h, hy);
-        draw3DShadow(bp.x, bp.groundY + 6, 40, 12, 0.35);
-        draw3DSprite('🛶', bp.x, bp.y, 72, (g.targetX - g.x) * 0.45);
+        drawBoatCaptainView(w, h, g.targetX - g.x, g.oarPhase, ts);
       },
 
-      // 2. DRAGON RACE — Festive Mountain Valley Lake
+      // 2. DRAGON RACE
       dragon(dt) {
         const w = canvas.width, h = canvas.height, hy = h * 0.34;
         if (running) {
@@ -685,7 +871,6 @@
         drawHills(w, hy, '#6b705c', 55, 0.006, 1.2);
         drawHills(w, hy, '#40916c', 30, 0.011, 2.4);
         drawCloud(w * 0.18, hy * 0.32, 32); drawCloud(w * 0.8, hy * 0.3, 30);
-        // Buoy lane divider
         for (let i = 0; i < 6; i++) {
           const z = ((i / 6) - (g.scroll % 0.166) + 1) % 1;
           const bp = project3D(0, 0.02, z + 0.05, w, h, hy);
@@ -701,7 +886,7 @@
         draw3DSprite('🚣', pp.x, pp.y, 74, 0, '#f4d35e');
       },
 
-      // 3. BALLOON POP — Sunny Meadow Festival Sky
+      // 3. BALLOON POP
       balloon(dt) {
         const w = canvas.width, h = canvas.height, hy = h * 0.66;
         if (running) {
@@ -740,7 +925,7 @@
         draw3DSprite('🎈', bp.x, bp.y, 78, 0, '#f4d35e');
       },
 
-      // 4. POWER TUG — Sunny Park Meadow
+      // 4. POWER TUG
       tug(dt) {
         const w = canvas.width, h = canvas.height, hy = h * 0.38;
         if (running) {
@@ -759,9 +944,7 @@
         const lawn = ctx.createLinearGradient(0, hy, 0, h);
         lawn.addColorStop(0, '#52b788'); lawn.addColorStop(1, '#2d6a4f');
         ctx.fillStyle = lawn; ctx.fillRect(0, hy, w, h - hy);
-        // Cute park trees framing the field
         drawPineTree(w * 0.1, hy + 28, 65); drawPineTree(w * 0.9, hy + 28, 65);
-        // Center chalk line
         ctx.strokeStyle = 'rgba(255,255,255,0.75)'; ctx.lineWidth = 4;
         ctx.beginPath(); ctx.moveTo(w * 0.15, h * 0.62); ctx.lineTo(w * 0.85, h * 0.62); ctx.stroke();
 
@@ -776,7 +959,7 @@
         draw3DSprite('🧒', kp.x, kp.y, 76);
       },
 
-      // 5. ROCKET LAUNCH — Colorful Starry Cosmos
+      // 5. ROCKET LAUNCH
       rocket(dt) {
         const w = canvas.width, h = canvas.height, cx = w / 2, cy = h * 0.44;
         if (running) {
@@ -787,7 +970,6 @@
         const sky = ctx.createRadialGradient(cx, cy, 10, cx, cy, Math.max(w,h));
         sky.addColorStop(0, '#3a0ca3'); sky.addColorStop(0.45, '#1b1464'); sky.addColorStop(1, '#090624');
         ctx.fillStyle = sky; ctx.fillRect(0, 0, w, h);
-        // Soft colorful nebula clouds
         ctx.fillStyle = 'rgba(247,37,133,0.12)'; ctx.beginPath(); ctx.arc(w*0.25, h*0.3, 140, 0, Math.PI*2); ctx.fill();
         ctx.fillStyle = 'rgba(76,201,240,0.12)'; ctx.beginPath(); ctx.arc(w*0.75, h*0.65, 160, 0, Math.PI*2); ctx.fill();
         g.stars.forEach(s => {
@@ -803,7 +985,7 @@
         draw3DSprite('🚀', cx, h * 0.76, 78, -Math.PI/4, '#5bc0be');
       },
 
-      // 6. SUBMARINE DIVE — Bright Coral Reef Ocean Floor
+      // 6. SUBMARINE DIVE
       sub(dt) {
         const w = canvas.width, h = canvas.height, hy = h * 0.42;
         if (running) {
@@ -822,20 +1004,16 @@
             } else if (r.wz < 0.01) g.rings.splice(i, 1);
           }
         }
-        // Sun-dappled ocean water
         const sea = ctx.createLinearGradient(0, 0, 0, hy);
         sea.addColorStop(0, '#00b4d8'); sea.addColorStop(1, '#0077b6');
         ctx.fillStyle = sea; ctx.fillRect(0, 0, w, hy);
-        // Sun rays piercing water
         ctx.fillStyle = 'rgba(255,255,255,0.08)';
         for (let i = 0; i < 4; i++) {
           ctx.beginPath(); ctx.moveTo(w*(0.15+i*0.22), 0); ctx.lineTo(w*(0.24+i*0.22), 0); ctx.lineTo(w*(0.1+i*0.22), hy+40); ctx.lineTo(w*(0.02+i*0.22), hy+40); ctx.closePath(); ctx.fill();
         }
-        // Sandy ocean floor
         const sand = ctx.createLinearGradient(0, hy, 0, h);
         sand.addColorStop(0, '#e9c46a'); sand.addColorStop(1, '#c89b3c');
         ctx.fillStyle = sand; ctx.fillRect(0, hy, w, h - hy);
-        // Kelp & coral silhouettes
         draw3DSprite('🪸', w * 0.12, h * 0.72, 64);
         draw3DSprite('🌿', w * 0.88, h * 0.68, 68);
         draw3DSprite('🐚', w * 0.24, h * 0.86, 36);
@@ -853,13 +1031,13 @@
         draw3DSprite('🟡', sp.x, sp.y, 68, 0, '#f4d35e');
       },
 
-      // 7. SKY PILOT — Sunny Farmland & 3D Runway Landing
-      plane(dt) {
-        const w = canvas.width, h = canvas.height, hy = h * 0.42;
+      // 7. SKY PILOT — First-Person Airplane Cockpit View
+      plane(dt, ts) {
+        const w = canvas.width, h = canvas.height;
         const spd = isHard() ? 220 : 160;
         if (running) {
           g.scroll += dt * (spd * 0.0022);
-          const targetY = 0.05 + Math.min(0.75, powerNorm() * 0.65);
+          const targetY = 0.04 + Math.min(0.76, powerNorm() * 0.68);
           g.y += (targetY - g.y) * Math.min(1, dt * 4.5);
           g.dist += spd * dt;
 
@@ -873,7 +1051,7 @@
 
           for (let i = g.items.length - 1; i >= 0; i--) {
             const it = g.items[i]; it.wz -= (spd * 0.0022) * dt;
-            if (it.wz < 0.14 && it.wz > 0.04 && Math.abs(it.wy - g.y) < 0.22) {
+            if (it.wz < 0.14 && it.wz > 0.04 && Math.abs(it.wy - g.y) < 0.24) {
               if (it.bad) { score = Math.max(0, score - 25); SFX.hit(); }
               else { score += 50; SFX.score(); }
               valScore.textContent = score; g.items.splice(i, 1);
@@ -883,30 +1061,32 @@
           if (g.runwayZ !== null) {
             g.runwayZ -= (spd * 0.002) * dt;
             if (g.runwayZ <= 0.18 && g.runwayZ >= 0.02) {
-              if (g.y <= 0.20) {
+              if (g.y <= 0.22) {
                 score += 200; valScore.textContent = score;
-                return finishGame('🛬 SMOOTH LANDING!', `You touched down right on the 3D runway!<br>Score: <strong>${score}</strong>`, true);
+                return finishGame('🛬 SMOOTH LANDING!', `You touched down right on the runway!<br>Score: <strong>${score}</strong>`, true);
               }
             } else if (g.runwayZ < 0.01) {
               return finishGame('Missed the Runway! ✈️', `Ease off the power to glide down next time!<br>Score: <strong>${score}</strong>`, false);
             }
           }
         }
+
+        const hy = h * 0.32 + g.y * (h * 0.26);
         const sky = ctx.createLinearGradient(0, 0, 0, hy);
         sky.addColorStop(0, '#1e88e5'); sky.addColorStop(1, '#bbdefb');
         ctx.fillStyle = sky; ctx.fillRect(0, 0, w, hy);
-        drawSun(w * 0.8, hy * 0.35, 32);
-        drawCloud(w * 0.2, hy * 0.32, 36); drawCloud(w * 0.55, hy * 0.25, 30);
-        drawHills(w, hy, '#80ed99', 38, 0.007, 0.8);
+        drawSun(w * 0.78, hy * 0.35, 32);
+        drawCloud(w * 0.2, hy * 0.36, 36); drawCloud(w * 0.54, hy * 0.28, 30);
+        drawHills(w, hy, '#80ed99', 36, 0.007, 0.8);
         const land = ctx.createLinearGradient(0, hy, 0, h);
         land.addColorStop(0, '#57cc99'); land.addColorStop(1, '#2d6a4f');
         ctx.fillStyle = land; ctx.fillRect(0, hy, w, h - hy);
-        // Patchwork farmland fields
+
         ctx.fillStyle = 'rgba(255,255,255,0.12)';
         for (let i = 0; i < 6; i++) {
           const z = ((i / 6) - (g.scroll % 0.166) + 1) % 1;
-          const fl = project3D(-1.2, 0, z + 0.05, w, h, hy);
-          const fr = project3D(1.2, 0, z + 0.05, w, h, hy);
+          const fl = project3D(-1.3, 0, z + 0.05, w, h, hy);
+          const fr = project3D(1.3, 0, z + 0.05, w, h, hy);
           ctx.fillRect(fl.x, fl.groundY, fr.x - fl.x, 4);
         }
 
@@ -923,22 +1103,146 @@
         }
 
         g.items.sort((a,b)=>b.wz-a.wz).forEach(it => {
-          const p = project3D(it.wx, it.wy, it.wz, w, h, hy);
+          const relY = 0.25 + (it.wy - g.y) * 0.9;
+          const p = project3D(it.wx, relY, it.wz, w, h, hy);
           if (it.bad) draw3DSprite('⛈️', p.x, p.y, 76 * p.scale);
-          else draw3DHoop(p.x, p.y, 74 * p.scale, '#f4d35e');
+          else draw3DHoop(p.x, p.y, 76 * p.scale, '#f4d35e');
         });
 
-        const pp = project3D(0, g.y, 0.09, w, h, hy);
-        draw3DShadow(pp.x, pp.groundY, 36 * Math.max(0.3, 1 - g.y), 10);
-        draw3DSprite('✈️', pp.x, pp.y, 78, 0, '#ffffff');
-
         const pct = Math.min(100, Math.floor((g.dist / g.targetDist) * 100));
-        ctx.fillStyle = 'rgba(7,13,31,0.72)'; ctx.fillRect(14, 14, 230, 26);
-        ctx.fillStyle = '#f4d35e'; ctx.font = 'bold 13px sans-serif'; ctx.textAlign = 'left';
-        ctx.fillText(g.runwayZ !== null ? '🛬 Runway Ahead! Glide Down!' : `Runway Distance: ${pct}%`, 22, 27);
+        drawCockpitView(w, h, g.y, rower.watts, pct, g.runwayZ !== null, ts);
       },
 
-      // 8. TARGET ZONE — Sunny Mountain Track
+      // 8. ALIEN BLASTER — Row Harder to Fire More Lasers!
+      aliens(dt, ts) {
+        const w = canvas.width, h = canvas.height, hy = h * 0.34;
+        if (running) {
+          g.elapsed += dt;
+          // UFOs speed up and spawn faster as time goes on!
+          g.waveSpeed = (isHard() ? 0.26 : 0.18) + g.elapsed * (isHard() ? 0.012 : 0.007);
+          const spawnInterval = Math.max(isHard() ? 0.32 : 0.48, (isHard() ? 1.15 : 1.5) - g.elapsed * 0.02);
+
+          g.x += (g.targetX - g.x) * Math.min(1, dt * 9);
+
+          // Spawn incoming UFOs
+          g.spawnTimer -= dt;
+          if (g.spawnTimer <= 0) {
+            g.spawnTimer = spawnInterval;
+            g.ufos.push({
+              wx: Math.random() * 1.4 - 0.7,
+              wy: 0.25 + Math.random() * 0.38,
+              wz: 1.0,
+              icon: Math.random() < 0.5 ? '🛸' : '👾'
+            });
+          }
+
+          // Rowing power controls laser fire rate!
+          const fireRate = rower.watts > 10 ? Math.max(0.08, 0.55 - (rower.watts / 220) * 0.46) : 999;
+          g.fireTimer -= dt;
+          if (g.fireTimer <= 0 || rower.impulse > 0.85) {
+            if (rower.watts > 10 || rower.impulse > 0.85) {
+              g.fireTimer = fireRate;
+              // Twin laser bolts from left and right cannons
+              g.lasers.push({ wx: g.x - 0.11, wy: 0.22, wz: 0.08 });
+              g.lasers.push({ wx: g.x + 0.11, wy: 0.22, wz: 0.08 });
+              SFX.laser();
+              if (rower.impulse > 0.85) rower.impulse = 0.5;
+            }
+          }
+
+          // Move lasers forward into 3D space
+          for (let i = g.lasers.length - 1; i >= 0; i--) {
+            const l = g.lasers[i];
+            l.wz += dt * (1.2 + rower.watts * 0.005);
+            if (l.wz > 1.05) { g.lasers.splice(i, 1); continue; }
+            for (let j = g.ufos.length - 1; j >= 0; j--) {
+              const u = g.ufos[j];
+              if (Math.abs(l.wz - u.wz) < 0.16 && Math.abs(l.wx - u.wx) < 0.26) {
+                g.pops.push({ wx: u.wx, wy: u.wy, wz: u.wz, t: 0.35 });
+                g.ufos.splice(j, 1);
+                g.lasers.splice(i, 1);
+                score += 50; valScore.textContent = score;
+                SFX.boom();
+                break;
+              }
+            }
+          }
+
+          // Move UFOs toward the player
+          for (let i = g.ufos.length - 1; i >= 0; i--) {
+            const u = g.ufos[i];
+            u.wz -= g.waveSpeed * dt;
+            if (u.wz < 0.08) {
+              g.ufos.splice(i, 1);
+              if (!demoMode) {
+                g.lives -= 1; SFX.hit();
+                if (g.lives <= 0) {
+                  return finishGame('UFOs Got Through! 🛸', `You blasted <strong>${Math.floor(score / 50)}</strong> aliens!<br>Final Score: <strong>${score}</strong>`, false);
+                }
+              }
+            }
+          }
+
+          // Decay pop explosions
+          for (let i = g.pops.length - 1; i >= 0; i--) {
+            g.pops[i].t -= dt;
+            if (g.pops[i].t <= 0) g.pops.splice(i, 1);
+          }
+        }
+
+        // Kid-safe colorful galaxy background
+        const sky = ctx.createRadialGradient(w / 2, hy, 20, w / 2, hy, Math.max(w, h));
+        sky.addColorStop(0, '#3a0ca3'); sky.addColorStop(0.5, '#190a40'); sky.addColorStop(1, '#070317');
+        ctx.fillStyle = sky; ctx.fillRect(0, 0, w, h);
+        ctx.fillStyle = 'rgba(76,201,240,0.14)'; ctx.beginPath(); ctx.arc(w * 0.2, h * 0.28, 130, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = 'rgba(247,37,133,0.14)'; ctx.beginPath(); ctx.arc(w * 0.82, h * 0.35, 150, 0, Math.PI * 2); ctx.fill();
+        draw3DSprite('🪐', w * 0.16, h * 0.2, 54, 0, '#4cc9f0');
+        draw3DSprite('🌙', w * 0.84, h * 0.22, 46, 0, '#f4d35e');
+
+        // Draw incoming UFOs
+        g.ufos.sort((a,b) => b.wz - a.wz).forEach(u => {
+          const p = project3D(u.wx, u.wy, u.wz, w, h, hy);
+          draw3DSprite(u.icon, p.x, p.y, 92 * p.scale, Math.sin(ts * 0.008 + u.wz * 6) * 0.12, '#72efdd');
+        });
+
+        // Draw laser blasts
+        g.lasers.forEach(l => {
+          const p = project3D(l.wx, l.wy, l.wz, w, h, hy);
+          ctx.save();
+          ctx.fillStyle = '#38bdf8';
+          ctx.shadowColor = '#38bdf8'; ctx.shadowBlur = 14;
+          ctx.beginPath(); ctx.roundRect(p.x - 5 * p.scale, p.y - 22 * p.scale, 10 * p.scale, 36 * p.scale, 5); ctx.fill();
+          ctx.restore();
+        });
+
+        // Draw pop bursts
+        g.pops.forEach(pop => {
+          const p = project3D(pop.wx, pop.wy, pop.wz, w, h, hy);
+          draw3DSprite('💥', p.x, p.y, 88 * p.scale * (1.2 - pop.t), 0, '#f4d35e');
+        });
+
+        // First-person Starfighter Cockpit Canopy & Aim Reticle
+        const aimX = w / 2 + g.x * (w * 0.38);
+        ctx.strokeStyle = 'rgba(91,192,190,0.65)'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(aimX, h * 0.56, 20, 0, Math.PI * 2); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(aimX - 28, h * 0.56); ctx.lineTo(aimX + 28, h * 0.56); ctx.stroke();
+
+        // Twin Laser Cannons
+        ctx.fillStyle = '#334155';
+        ctx.fillRect(aimX - 64, h * 0.78, 22, h * 0.24);
+        ctx.fillRect(aimX + 42, h * 0.78, 22, h * 0.24);
+        ctx.fillStyle = rower.watts > 20 ? '#38bdf8' : '#64748b';
+        ctx.fillRect(aimX - 59, h * 0.76, 12, 16);
+        ctx.fillRect(aimX + 47, h * 0.76, 12, 16);
+
+        // Shield Lives HUD
+        ctx.fillStyle = 'rgba(7,13,31,0.75)';
+        ctx.beginPath(); ctx.roundRect(14, 14, 170, 32, 8); ctx.fill();
+        ctx.fillStyle = '#f4d35e'; ctx.font = 'bold 16px sans-serif'; ctx.textAlign = 'left';
+        ctx.fillText(`Shields: ${'🛡️'.repeat(Math.max(0, g.lives))}`, 24, 36);
+      },
+
+      // 9. TARGET ZONE
       target(dt) {
         const w = canvas.width, h = canvas.height, hy = h * 0.36;
         const inZone = rower.watts >= g.zoneMin && rower.watts <= g.zoneMax;
@@ -974,7 +1278,7 @@
         ctx.fillText(`Hold ${g.zoneMin}W – ${g.zoneMax}W! (${Math.round(g.progress)}%)`, w/2, by - 36);
       },
 
-      // 9. METEOR DODGE — Friendly Purple & Teal Galaxy
+      // 10. METEOR DODGE
       meteor(dt) {
         const w = canvas.width, h = canvas.height, hy = h * 0.42;
         if (running) {
@@ -998,10 +1302,8 @@
         const sky = ctx.createLinearGradient(0, 0, 0, h);
         sky.addColorStop(0, '#10002b'); sky.addColorStop(0.45, '#3c096c'); sky.addColorStop(1, '#240046');
         ctx.fillStyle = sky; ctx.fillRect(0, 0, w, h);
-        // Moon / planet on horizon
         draw3DSprite('🌙', w * 0.22, hy * 0.45, 52, 0, '#ffe66d');
         draw3DSprite('🪐', w * 0.78, hy * 0.4, 58, 0, '#4cc9f0');
-        // Soft galaxy dust floor
         ctx.fillStyle = 'rgba(76,201,240,0.12)';
         ctx.fillRect(0, hy, w, h - hy);
         g.rocks.sort((a,b)=>b.wz-a.wz).forEach(r => {
@@ -1013,7 +1315,7 @@
         draw3DSprite('🛸', sp.x, sp.y, 70, (g.targetX - g.x) * 0.4, '#5bc0be');
       },
 
-      // 10. FROG HOPPER — Sunny Lily-Pad Pond
+      // 11. FROG HOPPER
       frog(dt) {
         const w = canvas.width, h = canvas.height, hy = h * 0.34;
         if (running && rower.impulse > 0.7) {
@@ -1037,7 +1339,7 @@
         draw3DSprite('🐸', fp.x, fp.y, 78);
       },
 
-      // 11. DINO CHOMP — Bright Prehistoric Valley
+      // 12. DINO CHOMP
       dino(dt) {
         const w = canvas.width, h = canvas.height, hy = h * 0.36;
         const spd = 0.32 + rower.watts * 0.0022;
@@ -1061,7 +1363,6 @@
         sky.addColorStop(0, '#48cae4'); sky.addColorStop(1, '#fff3b0');
         ctx.fillStyle = sky; ctx.fillRect(0, 0, w, hy);
         drawSun(w * 0.78, hy * 0.36, 30);
-        // Friendly distant mountain/volcano with puffy cloud
         ctx.fillStyle = '#6c757d';
         ctx.beginPath(); ctx.moveTo(w*0.2, hy); ctx.lineTo(w*0.32, hy*0.35); ctx.lineTo(w*0.44, hy); ctx.closePath(); ctx.fill();
         drawCloud(w * 0.32, hy * 0.26, 26);

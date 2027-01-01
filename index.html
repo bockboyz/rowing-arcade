@@ -1,0 +1,919 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Q1S Kids Arcade 3D — 11 Mini-Games</title>
+  <style>
+    :root {
+      --bg: #070d1f;
+      --panel: #131c36;
+      --accent: #5bc0be;
+      --accent2: #f4d35e;
+      --easy: #2a9d8f;
+      --hard: #e76f51;
+      --demo: #9b5de5;
+      --text: #ffffff;
+    }
+
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+    body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    header {
+      background: linear-gradient(180deg, #1b2749, #111933);
+      padding: 8px 12px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      border-bottom: 2px solid #2b3a67;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.4);
+    }
+
+    .brand { font-weight: 800; font-size: 1rem; color: var(--accent); display: flex; align-items: center; gap: 8px; }
+    .controls { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+
+    button {
+      background: var(--accent);
+      color: #070d1f;
+      border: none;
+      padding: 7px 11px;
+      border-radius: 8px;
+      font-weight: 700;
+      font-size: 0.82rem;
+      cursor: pointer;
+      box-shadow: 0 2px 0 rgba(0,0,0,0.35);
+      transition: transform 0.08s;
+    }
+    button:active { transform: translateY(1px) scale(0.97); }
+    button.secondary { background: #30425f; color: #fff; }
+    button.easy-on { background: var(--easy); color: #fff; }
+    button.hard-on { background: var(--hard); color: #fff; }
+    button.demo-on { background: var(--demo); color: #fff; box-shadow: 0 0 12px rgba(155,93,229,0.6); }
+
+    #status { font-size: 0.72rem; padding: 4px 8px; border-radius: 99px; background: #30425f; }
+    #status.connected { background: var(--easy); }
+    #status.demo { background: var(--demo); }
+
+    /* HUD & 3D Power Bar */
+    .hud {
+      background: #0d152b;
+      padding: 6px 12px;
+      border-bottom: 1px solid #223059;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .stats-row { display: flex; justify-content: space-around; align-items: center; }
+    .stat { text-align: center; }
+    .stat-label { font-size: 0.62rem; text-transform: uppercase; color: #8d99ae; letter-spacing: 1px; }
+    .stat-value { font-size: 1.15rem; font-weight: 800; color: var(--accent2); text-shadow: 0 2px 8px rgba(244,211,94,0.35); }
+
+    .power-bar-wrap {
+      width: 100%;
+      height: 12px;
+      background: #060b19;
+      border-radius: 99px;
+      overflow: hidden;
+      border: 1px solid #2b3a67;
+      box-shadow: inset 0 2px 5px rgba(0,0,0,0.6);
+    }
+    #powerBar {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #2a9d8f, #f4d35e, #e76f51);
+      box-shadow: 0 0 10px rgba(244,211,94,0.6);
+      transition: width 0.08s linear;
+    }
+
+    main { position: relative; flex: 1; display: flex; overflow: hidden; }
+    canvas { width: 100%; height: 100%; display: block; touch-action: none; background: #070d1f; }
+
+    /* Overlays */
+    .overlay {
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(circle at center, rgba(19,28,54,0.92), rgba(7,13,31,0.96));
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 10;
+      overflow-y: auto;
+    }
+    .overlay.hidden { display: none; }
+    .overlay h1 { margin: 0 0 8px; color: var(--accent2); font-size: 1.7rem; text-align: center; text-shadow: 0 4px 16px rgba(244,211,94,0.35); }
+    .overlay p { margin: 0 0 14px; color: #cfd8e3; text-align: center; max-width: 540px; font-size: 0.9rem; line-height: 1.4; }
+
+    .game-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
+      gap: 10px;
+      width: 100%;
+      max-width: 780px;
+      margin-bottom: 12px;
+    }
+    .game-card {
+      background: linear-gradient(160deg, #1d2a4f, #111933);
+      border: 2px solid #2b3a67;
+      border-radius: 14px;
+      padding: 12px 10px;
+      text-align: center;
+      cursor: pointer;
+      box-shadow: 0 6px 14px rgba(0,0,0,0.35), inset 0 1px 0 rgba(255,255,255,0.08);
+      transition: transform 0.1s, border-color 0.2s;
+    }
+    .game-card:active { transform: translateY(2px) scale(0.96); }
+    .game-card:hover { border-color: var(--accent); }
+    .game-card .emoji { font-size: 2rem; margin-bottom: 4px; filter: drop-shadow(0 4px 6px rgba(0,0,0,0.5)); }
+    .game-card .title { font-weight: 700; font-size: 0.85rem; color: #fff; }
+    .game-card .desc { font-size: 0.7rem; color: #9aa8c7; margin-top: 2px; }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="brand">
+      <span>🚣 Q1S ARCADE 3D</span>
+      <span id="status">Offline</span>
+    </div>
+    <div class="controls">
+      <button id="btnDemo" class="secondary">🤖 Demo: OFF</button>
+      <button id="btnSound" class="easy-on">🔊 Sound</button>
+      <button id="btnConnect">Connect BT</button>
+      <button id="btnEasy" class="easy-on">Easy</button>
+      <button id="btnHard" class="secondary">Hard</button>
+      <button id="btnTest" class="secondary">Stroke</button>
+      <button id="btnMenu" class="secondary">Games</button>
+    </div>
+  </header>
+
+  <div class="hud">
+    <div class="stats-row">
+      <div class="stat"><div class="stat-label">Power</div><div class="stat-value"><span id="valWatts">0</span>W</div></div>
+      <div class="stat"><div class="stat-label">Rate</div><div class="stat-value"><span id="valSpm">0</span> SPM</div></div>
+      <div class="stat"><div class="stat-label">Strokes</div><div class="stat-value" id="valStrokes">0</div></div>
+      <div class="stat"><div class="stat-label">Score</div><div class="stat-value" id="valScore">0</div></div>
+    </div>
+    <div class="power-bar-wrap"><div id="powerBar"></div></div>
+  </div>
+
+  <main>
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- Game Picker Menu -->
+    <div id="menuOverlay" class="overlay">
+      <h1>Choose a 3D Game</h1>
+      <p>Connect your <strong>Merach Q1S</strong> in Bluefy, or tap <strong>🤖 Demo</strong> to watch auto-row simulation in action! Every game uses live power levels with 3D perspective depth.</p>
+      <div class="game-grid" id="gameGrid"></div>
+    </div>
+
+    <!-- End Overlay -->
+    <div id="endOverlay" class="overlay hidden">
+      <h1 id="endTitle">Great Job!</h1>
+      <p id="endText"></p>
+      <div style="display:flex; gap:10px;">
+        <button id="btnReplay">Play Again</button>
+        <button id="btnBackMenu" class="secondary">All Games</button>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    // ==========================================
+    // 0. SYNTHESIZED SOUND EFFECTS (NO FILES!)
+    // ==========================================
+    let audioCtx = null;
+    let soundOn = true;
+
+    function unlockAudio() {
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) audioCtx = new AC();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+    }
+
+    function playTone(freq, endFreq, duration, type = 'sine', vol = 0.12, delay = 0) {
+      if (!soundOn) return;
+      unlockAudio();
+      if (!audioCtx) return;
+      const t = audioCtx.currentTime + delay;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, t);
+      if (endFreq && endFreq !== freq) osc.frequency.exponentialRampToValueAtTime(endFreq, t + duration);
+      gain.gain.setValueAtTime(0.001, t);
+      gain.gain.linearRampToValueAtTime(vol, t + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + duration);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(t);
+      osc.stop(t + duration + 0.02);
+    }
+
+    const SFX = {
+      click:  () => playTone(520, 680, 0.06, 'sine', 0.08),
+      stroke: () => playTone(170, 310, 0.09, 'triangle', 0.07),
+      score:  () => { playTone(587, 880, 0.09, 'sine', 0.12); playTone(880, 1175, 0.12, 'sine', 0.12, 0.06); },
+      shield: () => playTone(400, 760, 0.14, 'triangle', 0.11),
+      hop:    () => playTone(260, 560, 0.13, 'sine', 0.12),
+      zone:   () => playTone(660, 660, 0.05, 'sine', 0.05),
+      hit:    () => playTone(160, 75, 0.22, 'sawtooth', 0.09),
+      win:    () => {
+        playTone(523, 523, 0.12, 'triangle', 0.14, 0.00);
+        playTone(659, 659, 0.12, 'triangle', 0.14, 0.10);
+        playTone(784, 784, 0.14, 'triangle', 0.14, 0.20);
+        playTone(1047, 1047, 0.28, 'triangle', 0.16, 0.30);
+      },
+      lose:   () => {
+        playTone(300, 220, 0.18, 'triangle', 0.12, 0.00);
+        playTone(220, 140, 0.28, 'triangle', 0.12, 0.16);
+      }
+    };
+
+    document.getElementById('btnSound').onclick = () => {
+      soundOn = !soundOn;
+      const btn = document.getElementById('btnSound');
+      btn.textContent = soundOn ? '🔊 Sound' : '🔇 Muted';
+      btn.className = soundOn ? 'easy-on' : 'secondary';
+      if (soundOn) SFX.click();
+    };
+
+    // ==========================================
+    // 1. GAMES CATALOG
+    // ==========================================
+    const GAMES = [
+      { id: 'river',   emoji: '🛶', title: 'River Dash',    desc: '3D river & star rush' },
+      { id: 'dragon',  emoji: '🐉', title: 'Dragon Race',   desc: '3D lane sprint' },
+      { id: 'balloon', emoji: '🎈', title: 'Balloon Pop',   desc: 'Power lifts balloon' },
+      { id: 'tug',     emoji: '🤖', title: 'Power Tug',     desc: 'Yank the robot over' },
+      { id: 'rocket',  emoji: '🚀', title: 'Rocket Launch', desc: 'Blast into 3D space' },
+      { id: 'sub',     emoji: '🟡', title: 'Submarine Dive',desc: '3D ocean ring dive' },
+      { id: 'plane',   emoji: '✈️', title: 'Sky Pilot',     desc: '3D flight & landing' },
+      { id: 'target',  emoji: '🎯', title: 'Target Zone',   desc: 'Hold glowing power' },
+      { id: 'meteor',  emoji: '☄️', title: 'Meteor Dodge',  desc: '3D shield tunnel' },
+      { id: 'frog',    emoji: '🐸', title: 'Frog Hopper',   desc: '3D lily pad leaps' },
+      { id: 'dino',    emoji: '🦖', title: 'Dino Chomp',    desc: '3D apple chase' }
+    ];
+
+    // ==========================================
+    // 2. BLUETOOTH FTMS + DEMO MODE
+    // ==========================================
+    const FTMS_SERVICE = 0x1826;
+    const ROWING_DATA_CHAR = 0x2AD1;
+    let btDevice = null;
+    let demoMode = false;
+    let demoTimer = 0;
+
+    const rower = { spm: 0, strokes: 0, watts: 0, lastStrokeCount: 0, impulse: 0 };
+
+    const statusEl = document.getElementById('status');
+    const valWatts = document.getElementById('valWatts');
+    const valSpm = document.getElementById('valSpm');
+    const valStrokes = document.getElementById('valStrokes');
+    const valScore = document.getElementById('valScore');
+    const powerBar = document.getElementById('powerBar');
+
+    document.getElementById('btnDemo').onclick = () => {
+      unlockAudio();
+      demoMode = !demoMode;
+      const btn = document.getElementById('btnDemo');
+      btn.textContent = demoMode ? '🤖 Demo: ON' : '🤖 Demo: OFF';
+      btn.className = demoMode ? 'demo-on' : 'secondary';
+      if (demoMode) {
+        statusEl.textContent = 'Demo Active';
+        statusEl.className = 'demo';
+        SFX.score();
+      } else {
+        statusEl.textContent = (btDevice && btDevice.gatt.connected) ? 'Connected' : 'Offline';
+        statusEl.className = (btDevice && btDevice.gatt.connected) ? 'connected' : '';
+      }
+    };
+
+    async function connectBT() {
+      unlockAudio(); SFX.click();
+      try {
+        statusEl.textContent = 'Scanning...';
+        btDevice = await navigator.bluetooth.requestDevice({
+          filters: [{ services: [FTMS_SERVICE] }],
+          optionalServices: [FTMS_SERVICE]
+        });
+        btDevice.addEventListener('gattserverdisconnected', () => {
+          statusEl.textContent = demoMode ? 'Demo Active' : 'Offline';
+          statusEl.className = demoMode ? 'demo' : '';
+        });
+        const server = await btDevice.gatt.connect();
+        const service = await server.getPrimaryService(FTMS_SERVICE);
+        const char = await service.getCharacteristic(ROWING_DATA_CHAR);
+        await char.startNotifications();
+        char.addEventListener('characteristicvaluechanged', parseFTMS);
+        demoMode = false;
+        document.getElementById('btnDemo').textContent = '🤖 Demo: OFF';
+        document.getElementById('btnDemo').className = 'secondary';
+        statusEl.textContent = 'Connected';
+        statusEl.className = 'connected';
+        SFX.score();
+      } catch (e) {
+        statusEl.textContent = demoMode ? 'Demo Active' : 'BT Error';
+        statusEl.className = demoMode ? 'demo' : '';
+      }
+    }
+
+    function parseFTMS(event) {
+      if (demoMode) return;
+      const v = event.target.value;
+      const flags = v.getUint16(0, true);
+      let i = 2;
+      if ((flags & 0x01) === 0) {
+        rower.spm = v.getUint8(i) * 0.5; i += 1;
+        const sc = v.getUint16(i, true);
+        if (sc > rower.lastStrokeCount) {
+          rower.impulse = 1.0;
+          if (running && activeGame !== 'frog') SFX.stroke();
+        }
+        rower.lastStrokeCount = sc;
+        rower.strokes = sc;
+        i += 2;
+      }
+      if (flags & 0x02) i += 1;
+      if (flags & 0x04) i += 3;
+      if (flags & 0x08) i += 2;
+      if (flags & 0x10) i += 2;
+      if (flags & 0x20) { rower.watts = Math.max(0, v.getInt16(i, true)); i += 2; }
+      updateHUD();
+    }
+
+    function simulateStroke() {
+      unlockAudio();
+      rower.strokes += 1;
+      rower.spm = Math.min(48, Math.max(20, rower.spm + 7));
+      rower.watts = Math.min(260, Math.max(45, rower.watts + 40));
+      rower.impulse = 1.0;
+      if (activeGame !== 'frog') SFX.stroke();
+      updateHUD();
+    }
+
+    function updateHUD() {
+      valWatts.textContent = Math.round(rower.watts);
+      valSpm.textContent = Math.round(rower.spm);
+      valStrokes.textContent = rower.strokes;
+      const pct = Math.min(100, (rower.watts / (difficulty === 'easy' ? 140 : 220)) * 100);
+      powerBar.style.width = pct + '%';
+    }
+
+    // ==========================================
+    // 3. 3D VISUAL HELPERS
+    // ==========================================
+    function draw3DPerspectiveGrid(w, h, horizonY, offset, lineColor, bgTop, bgBottom) {
+      const sky = ctx.createLinearGradient(0, 0, 0, horizonY);
+      sky.addColorStop(0, bgTop); sky.addColorStop(1, bgBottom);
+      ctx.fillStyle = sky; ctx.fillRect(0, 0, w, horizonY);
+
+      const floor = ctx.createLinearGradient(0, horizonY, 0, h);
+      floor.addColorStop(0, bgBottom); floor.addColorStop(1, '#050b18');
+      ctx.fillStyle = floor; ctx.fillRect(0, horizonY, w, h - horizonY);
+
+      ctx.strokeStyle = lineColor; ctx.lineWidth = 1.5;
+      // Vertical vanishing lines
+      for (let i = -8; i <= 8; i++) {
+        ctx.beginPath();
+        ctx.moveTo(w / 2 + i * 24, horizonY);
+        ctx.lineTo(w / 2 + i * 190, h);
+        ctx.stroke();
+      }
+      // Horizontal depth lines
+      for (let z = 0; z < 10; z++) {
+        const p = ((z + (offset % 1)) / 10);
+        const y = horizonY + Math.pow(p, 2.2) * (h - horizonY);
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+      }
+    }
+
+    function draw3DShadow(x, y, rx, ry, alpha = 0.35) {
+      ctx.save();
+      ctx.fillStyle = `rgba(0,0,0,${alpha})`;
+      ctx.beginPath();
+      ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function draw3DRing(x, y, r, color = '#f4d35e') {
+      ctx.save();
+      ctx.translate(x, y);
+      // Outer depth ring
+      ctx.strokeStyle = 'rgba(0,0,0,0.45)';
+      ctx.lineWidth = 9;
+      ctx.beginPath(); ctx.ellipse(4, 4, r * 0.52, r, 0, 0, Math.PI * 2); ctx.stroke();
+      // Main glowing 3D torus
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 6;
+      ctx.shadowColor = color; ctx.shadowBlur = 14;
+      ctx.beginPath(); ctx.ellipse(0, 0, r * 0.52, r, 0, 0, Math.PI * 2); ctx.stroke();
+      // Specular highlight
+      ctx.strokeStyle = 'rgba(255,255,255,0.75)';
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.ellipse(-1, -1, r * 0.44, r * 0.88, 0, Math.PI * 1.1, Math.PI * 1.85); ctx.stroke();
+      ctx.restore();
+    }
+
+    function draw3DSprite(emoji, x, y, size, tilt = 0, glow = null) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(tilt);
+      if (glow) { ctx.shadowColor = glow; ctx.shadowBlur = 18; }
+      ctx.font = `${size}px sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(emoji, 0, 0);
+      ctx.restore();
+    }
+
+    // ==========================================
+    // 4. STATE & CONTROLS
+    // ==========================================
+    let difficulty = 'easy';
+    let activeGame = null;
+    let running = false;
+    let score = 0;
+    let g = {};
+    let lastTime = 0;
+    let zoneTickTimer = 0;
+
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const menuOverlay = document.getElementById('menuOverlay');
+    const endOverlay = document.getElementById('endOverlay');
+
+    function resize() { canvas.width = canvas.clientWidth; canvas.height = canvas.clientHeight; }
+    window.addEventListener('resize', resize);
+    resize();
+
+    const gameGrid = document.getElementById('gameGrid');
+    GAMES.forEach(item => {
+      const card = document.createElement('div');
+      card.className = 'game-card';
+      card.innerHTML = `<div class="emoji">${item.emoji}</div><div class="title">${item.title}</div><div class="desc">${item.desc}</div>`;
+      card.onclick = () => { unlockAudio(); SFX.click(); startGame(item.id); };
+      gameGrid.appendChild(card);
+    });
+
+    document.getElementById('btnEasy').onclick = () => {
+      unlockAudio(); SFX.click(); difficulty = 'easy';
+      document.getElementById('btnEasy').className = 'easy-on';
+      document.getElementById('btnHard').className = 'secondary';
+    };
+    document.getElementById('btnHard').onclick = () => {
+      unlockAudio(); SFX.click(); difficulty = 'hard';
+      document.getElementById('btnHard').className = 'hard-on';
+      document.getElementById('btnEasy').className = 'secondary';
+    };
+    document.getElementById('btnConnect').onclick = connectBT;
+    document.getElementById('btnTest').onclick = simulateStroke;
+    document.getElementById('btnMenu').onclick = () => { unlockAudio(); SFX.click(); showMenu(); };
+    document.getElementById('btnBackMenu').onclick = () => { unlockAudio(); SFX.click(); showMenu(); };
+    document.getElementById('btnReplay').onclick = () => { unlockAudio(); SFX.click(); startGame(activeGame); };
+
+    function showMenu() { running = false; endOverlay.classList.add('hidden'); menuOverlay.classList.remove('hidden'); }
+    function finishGame(title, text, isWin = false) {
+      running = false;
+      if (isWin) SFX.win(); else SFX.lose();
+      document.getElementById('endTitle').textContent = title;
+      document.getElementById('endText').innerHTML = text;
+      endOverlay.classList.remove('hidden');
+    }
+
+    let pointerY = 0.5;
+    canvas.addEventListener('pointerdown', (e) => {
+      unlockAudio(); if (!running) return;
+      const rect = canvas.getBoundingClientRect();
+      pointerY = (e.clientY - rect.top) / rect.height;
+      if (['river','meteor','dino'].includes(activeGame)) g.targetY = pointerY;
+      else simulateStroke();
+    });
+    canvas.addEventListener('pointermove', (e) => {
+      if (!running || (e.buttons === 0 && e.pointerType !== 'touch')) return;
+      const rect = canvas.getBoundingClientRect();
+      pointerY = (e.clientY - rect.top) / rect.height;
+      if (['river','meteor','dino'].includes(activeGame)) g.targetY = pointerY;
+    });
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'Space') { e.preventDefault(); simulateStroke(); }
+      if (e.code === 'ArrowUp' && g.targetY !== undefined) g.targetY = Math.max(0.1, g.targetY - 0.12);
+      if (e.code === 'ArrowDown' && g.targetY !== undefined) g.targetY = Math.min(0.9, g.targetY + 0.12);
+    });
+
+    const isHard = () => difficulty === 'hard';
+    const powerNorm = () => Math.min(1.5, rower.watts / (isHard() ? 160 : 90));
+
+    function startGame(id) {
+      activeGame = id; score = 0; zoneTickTimer = 0;
+      valScore.textContent = '0';
+      menuOverlay.classList.add('hidden');
+      endOverlay.classList.add('hidden');
+      running = true;
+
+      if (id === 'river')   g = { y: 0.5, targetY: 0.5, items: [], timer: 0, wave: 0 };
+      if (id === 'dragon')  g = { px: 60, ai: 60, finish: Math.max(500, canvas.width - 90), wave: 0 };
+      if (id === 'balloon') g = { y: 0.65, items: [], timer: 0, wave: 0 };
+      if (id === 'tug')     g = { pos: 0 };
+      if (id === 'rocket')  g = { alt: 0, stars: Array.from({length: 45}, () => ({x: Math.random(), y: Math.random(), z: 0.3 + Math.random() * 0.7})) };
+      if (id === 'sub')     g = { y: 0.5, rings: [], timer: 0, bubbles: Array.from({length: 25}, () => ({x: Math.random(), y: Math.random(), r: 2 + Math.random()*5})) };
+      if (id === 'plane')   g = {
+        y: 0.58, dist: 0, targetDist: isHard() ? 3200 : 2200,
+        items: [], timer: 0, runwayX: null, wave: 0,
+        clouds: Array.from({length: 8}, () => ({ x: Math.random(), y: 0.08 + Math.random() * 0.48, z: 0.5 + Math.random() * 0.6 }))
+      };
+      if (id === 'target')  g = { progress: 0, zoneMin: isHard() ? 75 : 40, zoneMax: isHard() ? 115 : 85 };
+      if (id === 'meteor')  g = { y: 0.5, targetY: 0.5, rocks: [], timer: 0, shield: 0, wave: 0 };
+      if (id === 'frog')    g = { pad: 0, target: isHard() ? 22 : 12, hop: 0 };
+      if (id === 'dino')    g = { y: 0.5, targetY: 0.5, apples: [], timer: 0, wave: 0 };
+    }
+
+    // ==========================================
+    // 5. MAIN LOOP (+ DEMO AUTO-ROWING)
+    // ==========================================
+    function loop(ts) {
+      const dt = Math.min(0.05, (ts - lastTime) / 1000 || 0.016);
+      lastTime = ts;
+
+      if (demoMode && running) {
+        demoTimer -= dt;
+        // Smooth wave power for plane/sub/target + periodic strokes
+        if (activeGame === 'plane' && g.runwayX !== null) {
+          // Demo pilot smoothly glides down to land on the runway!
+          rower.watts = Math.max(0, rower.watts - dt * 95);
+        } else if (demoTimer <= 0) {
+          demoTimer = 1.05 + Math.random() * 0.4;
+          rower.strokes += 1;
+          rower.spm = 26 + Math.round(Math.sin(ts * 0.002) * 5);
+          rower.watts = isHard() ? 95 + Math.sin(ts * 0.003) * 30 : 62 + Math.sin(ts * 0.003) * 20;
+          rower.impulse = 1.0;
+          if (activeGame !== 'frog') SFX.stroke();
+          updateHUD();
+        }
+        // Demo gentle auto-steering for dodge games
+        if (g.targetY !== undefined) g.targetY = 0.5 + Math.sin(ts * 0.0018) * 0.25;
+      }
+
+      if (rower.impulse > 0) rower.impulse = Math.max(0, rower.impulse - dt * 2.5);
+      if (!demoMode && (!btDevice || !btDevice.gatt.connected)) {
+        rower.watts = Math.max(0, rower.watts - dt * 22);
+        rower.spm = Math.max(0, rower.spm - dt * 7);
+        updateHUD();
+      }
+
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      if (activeGame && RENDERERS[activeGame]) RENDERERS[activeGame](dt, ts);
+      requestAnimationFrame(loop);
+    }
+
+    const RENDERERS = {
+      river(dt) {
+        const w = canvas.width, h = canvas.height;
+        const spd = (isHard() ? 185 : 125) + rower.watts * 1.4 + rower.impulse * 110;
+        if (running) {
+          g.wave += spd * dt * 0.025;
+          g.y += (g.targetY - g.y) * Math.min(1, dt * 8);
+          score += Math.floor((spd * dt) / (isHard() ? 8 : 12)); valScore.textContent = score;
+          g.timer -= dt;
+          if (g.timer <= 0) {
+            g.timer = isHard() ? 0.65 : 1.05;
+            g.items.push({ x: w + 30, y: 0.24 + Math.random() * 0.66, star: Math.random() < 0.45 });
+          }
+          for (let i = g.items.length - 1; i >= 0; i--) {
+            const it = g.items[i]; it.x -= spd * dt;
+            if (Math.hypot(110 - it.x, g.y * h - it.y * h) < 34) {
+              if (it.star) { score += 100; SFX.score(); g.items.splice(i, 1); }
+              else if (!demoMode) return finishGame('Hit a Log! 🪵', `Score: <strong>${score}</strong> (${difficulty.toUpperCase()})`, false);
+            } else if (it.x < -40) g.items.splice(i, 1);
+          }
+        }
+        draw3DPerspectiveGrid(w, h, h * 0.22, g.wave, 'rgba(91,192,190,0.35)', '#09152e', '#134e6f');
+        g.items.forEach(it => {
+          const depth = 0.75 + (it.y * 0.5);
+          draw3DShadow(it.x, it.y * h + 16, 18 * depth, 6 * depth);
+          draw3DSprite(it.star ? '⭐' : '🪵', it.x, it.y * h, 30 * depth, 0, it.star ? '#f4d35e' : null);
+        });
+        const bx = 110, by = g.y * h, tilt = (g.targetY - g.y) * 1.2;
+        draw3DShadow(bx, by + 18, 28, 8, 0.45);
+        draw3DSprite('🛶', bx, by, 44, tilt, '#5bc0be');
+      },
+
+      dragon(dt) {
+        const w = canvas.width, h = canvas.height;
+        if (running) {
+          g.wave += dt * 4;
+          g.px += (rower.watts * 0.55 + rower.impulse * 85) * dt;
+          g.ai += (isHard() ? 58 : 34) * dt;
+          score = Math.floor(g.px); valScore.textContent = score;
+          if (g.px >= g.finish) return finishGame('🏆 YOU WIN!', `You beat the Dragon on <strong>${difficulty.toUpperCase()}</strong>!`, true);
+          if (g.ai >= g.finish) return finishGame('Dragon Won! 🐉', 'Pull a little stronger next time!', false);
+        }
+        draw3DPerspectiveGrid(w, h, h * 0.2, g.wave, 'rgba(255,255,255,0.18)', '#0a1430', '#0f3057');
+        ctx.fillStyle = '#fff'; ctx.shadowColor = '#fff'; ctx.shadowBlur = 12;
+        ctx.fillRect(g.finish, h * 0.2, 10, h * 0.8); ctx.shadowBlur = 0;
+        draw3DShadow(g.px, h * 0.42, 32, 9); draw3DSprite('🚣', g.px, h * 0.36, 48, 0, '#f4d35e');
+        draw3DShadow(g.ai, h * 0.76, 36, 10); draw3DSprite('🐉', g.ai, h * 0.70, 56, 0, '#e76f51');
+      },
+
+      balloon(dt) {
+        const w = canvas.width, h = canvas.height;
+        if (running) {
+          g.wave += dt * 2.5;
+          const lift = (powerNorm() * 0.65) + (rower.impulse * 0.18);
+          g.y = Math.max(0.1, Math.min(0.88, g.y + ((isHard() ? 0.42 : 0.28) - lift) * dt));
+          score += Math.floor(dt * (10 + rower.watts * 0.2)); valScore.textContent = score;
+          g.timer -= dt;
+          if (g.timer <= 0) {
+            g.timer = isHard() ? 0.9 : 1.3;
+            g.items.push({ x: w + 30, y: 0.15 + Math.random() * 0.68, bad: Math.random() < (isHard() ? 0.45 : 0.25) });
+          }
+          for (let i = g.items.length - 1; i >= 0; i--) {
+            const it = g.items[i]; it.x -= (isHard() ? 200 : 140) * dt;
+            if (Math.hypot(110 - it.x, g.y * h - it.y * h) < 36) {
+              if (it.bad && !demoMode) return finishGame('Rain Cloud! ⛈️', `Final Score: <strong>${score}</strong>`, false);
+              score += 50; SFX.score(); g.items.splice(i, 1);
+            } else if (it.x < -40) g.items.splice(i, 1);
+          }
+        }
+        draw3DPerspectiveGrid(w, h, h * 0.85, g.wave, 'rgba(91,192,190,0.2)', '#0d2240', '#1e4e79');
+        g.items.forEach(it => draw3DSprite(it.bad ? '⛈️' : '⭐', it.x, it.y * h, 36, 0, it.bad ? null : '#f4d35e'));
+        draw3DShadow(110, h * 0.88, 22 * (1.2 - g.y), 6);
+        draw3DSprite('🎈', 110, g.y * h, 52, Math.sin(g.wave * 2) * 0.08, '#f4d35e');
+      },
+
+      tug(dt) {
+        const w = canvas.width, h = canvas.height;
+        if (running) {
+          const pull = (rower.watts * 0.35 + rower.impulse * 28) - (isHard() ? 32 : 16);
+          g.pos = Math.max(-100, Math.min(100, g.pos + pull * dt));
+          score = Math.max(0, Math.round(g.pos)); valScore.textContent = score;
+          if (g.pos >= 100) return finishGame('💪 YOU WON THE TUG!', `Out-pulled the robot on <strong>${difficulty.toUpperCase()}</strong>!`, true);
+          if (g.pos <= -100 && !demoMode) return finishGame('Robot Pulled You! 🤖', 'Give it bigger strokes next round!', false);
+        }
+        draw3DPerspectiveGrid(w, h, h * 0.35, g.pos * 0.05, 'rgba(244,211,94,0.2)', '#111a33', '#233357');
+        const cx = w / 2 + (g.pos / 100) * (w * 0.35);
+        ctx.strokeStyle = 'rgba(0,0,0,0.4)'; ctx.lineWidth = 14;
+        ctx.beginPath(); ctx.moveTo(w * 0.1, h * 0.56 + 6); ctx.lineTo(w * 0.9, h * 0.56 + 6); ctx.stroke();
+        ctx.strokeStyle = '#f4d35e'; ctx.lineWidth = 10;
+        ctx.beginPath(); ctx.moveTo(w * 0.1, h * 0.56); ctx.lineTo(w * 0.9, h * 0.56); ctx.stroke();
+        draw3DSprite('🤖', w * 0.12, h * 0.48, 56, -0.1);
+        draw3DSprite('🚩', cx, h * 0.51, 44, 0, '#e76f51');
+        draw3DSprite('🧒', w * 0.88, h * 0.48, 56, 0.1);
+      },
+
+      rocket(dt) {
+        const w = canvas.width, h = canvas.height;
+        if (running) {
+          g.alt += (rower.watts * (isHard() ? 0.11 : 0.18) + rower.impulse * 4) * dt;
+          score = Math.min(100, Math.floor(g.alt)); valScore.textContent = score + '%';
+          if (g.alt >= 100) return finishGame('🚀 BLAST OFF!', `You reached Space in <strong>${rower.strokes}</strong> strokes!`, true);
+        }
+        const sky = ctx.createLinearGradient(0, 0, 0, h);
+        sky.addColorStop(0, '#02040a'); sky.addColorStop(1, '#10204a');
+        ctx.fillStyle = sky; ctx.fillRect(0, 0, w, h);
+        g.stars.forEach(s => {
+          const sy = ((s.y * h + g.alt * 14 * s.z) % h);
+          ctx.fillStyle = `rgba(255,255,255,${0.3 + s.z * 0.7})`;
+          ctx.beginPath(); ctx.arc(s.x * w, sy, 1 + s.z * 2.5, 0, Math.PI * 2); ctx.fill();
+        });
+        const ry = h * 0.82 - (g.alt / 100) * (h * 0.65);
+        draw3DSprite('🪐', w / 2, h * 0.12, 68, 0, '#f4d35e');
+        if (rower.watts > 20) draw3DSprite('🔥', w / 2, ry + 36, 32 + Math.random()*12, Math.PI, '#ff9f1c');
+        draw3DSprite('🚀', w / 2, ry, 62, 0, '#5bc0be');
+      },
+
+      sub(dt) {
+        const w = canvas.width, h = canvas.height;
+        if (running) {
+          const targetY = 0.88 - Math.min(0.74, powerNorm() * 0.65);
+          g.y += (targetY - g.y) * Math.min(1, dt * 5);
+          g.timer -= dt;
+          if (g.timer <= 0) {
+            g.timer = isHard() ? 1.0 : 1.4;
+            g.rings.push({ x: w + 40, y: 0.18 + Math.random() * 0.65 });
+          }
+          for (let i = g.rings.length - 1; i >= 0; i--) {
+            const r = g.rings[i]; r.x -= (isHard() ? 190 : 130) * dt;
+            if (Math.hypot(110 - r.x, g.y * h - r.y * h) < 44) {
+              score += 50; valScore.textContent = score; SFX.score(); g.rings.splice(i, 1);
+            } else if (r.x < -50) g.rings.splice(i, 1);
+          }
+        }
+        const grad = ctx.createLinearGradient(0, 0, 0, h);
+        grad.addColorStop(0, '#0f7fa8'); grad.addColorStop(1, '#042136');
+        ctx.fillStyle = grad; ctx.fillRect(0, 0, w, h);
+        g.bubbles.forEach(b => {
+          b.y -= dt * 0.08; if (b.y < 0) b.y = 1;
+          ctx.strokeStyle = 'rgba(255,255,255,0.22)'; ctx.lineWidth = 1.5;
+          ctx.beginPath(); ctx.arc(b.x * w, b.y * h, b.r, 0, Math.PI * 2); ctx.stroke();
+        });
+        g.rings.forEach(r => draw3DRing(r.x, r.y * h, 28, '#f4d35e'));
+        const tilt = ((0.88 - Math.min(0.74, powerNorm() * 0.65)) - g.y) * 1.4;
+        draw3DSprite('🟡', 110, g.y * h, 46, tilt, '#f4d35e');
+      },
+
+      plane(dt) {
+        const w = canvas.width, h = canvas.height;
+        const cruiseSpd = isHard() ? 200 : 140;
+        const groundY = 0.85, planeX = 115;
+
+        if (running) {
+          const targetY = groundY - Math.min(0.74, powerNorm() * 0.65);
+          g.y += (targetY - g.y) * Math.min(1, dt * 4.5);
+          g.dist += cruiseSpd * dt; g.wave += cruiseSpd * dt * 0.015;
+
+          g.clouds.forEach(c => {
+            c.x -= (cruiseSpd * 0.0003) * dt * c.z * 2;
+            if (c.x < -0.15) { c.x = 1.15; c.y = 0.08 + Math.random() * 0.48; }
+          });
+
+          if (g.dist < g.targetDist - 400) {
+            g.timer -= dt;
+            if (g.timer <= 0) {
+              g.timer = isHard() ? 0.95 : 1.35;
+              g.items.push({ x: w + 40, y: 0.16 + Math.random() * 0.56, bad: Math.random() < (isHard() ? 0.35 : 0.18) });
+            }
+          } else if (g.runwayX === null) g.runwayX = w + 120;
+
+          for (let i = g.items.length - 1; i >= 0; i--) {
+            const it = g.items[i]; it.x -= cruiseSpd * dt;
+            if (Math.hypot(planeX - it.x, g.y * h - it.y * h) < 38) {
+              if (it.bad) { score = Math.max(0, score - 25); SFX.hit(); }
+              else { score += 50; SFX.score(); }
+              valScore.textContent = score; g.items.splice(i, 1);
+            } else if (it.x < -50) g.items.splice(i, 1);
+          }
+
+          if (g.runwayX !== null) {
+            g.runwayX -= cruiseSpd * dt;
+            const rwWidth = 300;
+            if (g.runwayX <= planeX + 20 && g.runwayX + rwWidth >= planeX) {
+              if (g.y >= groundY - 0.14) {
+                score += 200; valScore.textContent = score;
+                return finishGame('🛬 SMOOTH LANDING!', `You flew the route and landed safely!<br>Final Score: <strong>${score}</strong> (${difficulty.toUpperCase()})`, true);
+              }
+            } else if (g.runwayX + rwWidth < planeX - 20) {
+              return finishGame('Missed the Runway! ✈️', `Ease off the power to glide down onto the runway!<br>Score: <strong>${score}</strong>`, false);
+            }
+          }
+        }
+
+        const sky = ctx.createLinearGradient(0, 0, 0, h * groundY);
+        sky.addColorStop(0, '#0f4c81'); sky.addColorStop(1, '#7ec8e3');
+        ctx.fillStyle = sky; ctx.fillRect(0, 0, w, h);
+
+        g.clouds.forEach(c => draw3DSprite('☁️', c.x * w, c.y * h, 40 * c.z));
+
+        // 3D Ground plane
+        draw3DPerspectiveGrid(w, h, groundY * h, g.wave, 'rgba(255,255,255,0.2)', 'rgba(0,0,0,0)', '#2d6a4f');
+
+        // 3D Runway
+        if (g.runwayX !== null) {
+          const ry = groundY * h + 2, rwWidth = 300;
+          ctx.fillStyle = '#263238';
+          ctx.beginPath();
+          ctx.moveTo(g.runwayX + 18, ry);
+          ctx.lineTo(g.runwayX + rwWidth - 18, ry);
+          ctx.lineTo(g.runwayX + rwWidth + 10, ry + 40);
+          ctx.lineTo(g.runwayX - 10, ry + 40);
+          ctx.closePath(); ctx.fill();
+          ctx.fillStyle = '#fff';
+          for (let dx = 24; dx < rwWidth - 24; dx += 38) ctx.fillRect(g.runwayX + dx, ry + 18, 22, 4);
+          ctx.fillStyle = '#f4d35e'; ctx.font = 'bold 14px sans-serif'; ctx.textAlign = 'center';
+          ctx.fillText('LAND HERE — EASE OFF POWER!', g.runwayX + rwWidth / 2, ry - 16);
+        }
+
+        g.items.forEach(it => it.bad ? draw3DSprite('⛈️', it.x, it.y * h, 38) : draw3DRing(it.x, it.y * h, 26, '#f4d35e'));
+
+        const altRatio = Math.max(0.25, 1 - (groundY - g.y));
+        draw3DShadow(planeX, groundY * h + 16, 26 * altRatio, 7 * altRatio, 0.4 * altRatio);
+        const pitch = ((groundY - Math.min(0.74, powerNorm() * 0.65)) - g.y) * 1.3;
+        draw3DSprite('✈️', planeX, g.y * h, 46, pitch, '#ffffff');
+
+        const pct = Math.min(100, Math.floor((g.dist / g.targetDist) * 100));
+        ctx.fillStyle = 'rgba(7,13,31,0.72)'; ctx.fillRect(14, 14, 220, 26);
+        ctx.fillStyle = '#f4d35e'; ctx.font = 'bold 13px sans-serif'; ctx.textAlign = 'left';
+        ctx.fillText(g.runwayX !== null ? '🛬 Runway Ahead! Glide Down!' : `Runway Distance: ${pct}%`, 22, 27);
+      },
+
+      target(dt) {
+        const w = canvas.width, h = canvas.height;
+        const inZone = rower.watts >= g.zoneMin && rower.watts <= g.zoneMax;
+        if (running) {
+          if (inZone) {
+            g.progress += (isHard() ? 18 : 25) * dt;
+            zoneTickTimer -= dt; if (zoneTickTimer <= 0) { SFX.zone(); zoneTickTimer = 0.25; }
+          }
+          score = Math.min(100, Math.floor(g.progress)); valScore.textContent = score + '%';
+          if (g.progress >= 100) return finishGame('🎯 BULLSEYE!', `You mastered the ${g.zoneMin}–${g.zoneMax}W zone!`, true);
+        }
+        draw3DPerspectiveGrid(w, h, h * 0.3, g.progress * 0.08, inZone ? 'rgba(42,157,143,0.45)' : 'rgba(91,192,190,0.2)', '#0a1228', '#131c36');
+        const bw = w * 0.75, bx = w * 0.125, by = h * 0.45;
+        ctx.fillStyle = '#1b2646'; ctx.fillRect(bx, by, bw, 40);
+        const maxW = 160;
+        const zx = bx + (g.zoneMin / maxW) * bw, zw = ((g.zoneMax - g.zoneMin) / maxW) * bw;
+        ctx.fillStyle = inZone ? '#2a9d8f' : '#3a7d44';
+        if (inZone) { ctx.shadowColor = '#2a9d8f'; ctx.shadowBlur = 18; }
+        ctx.fillRect(zx, by, zw, 40); ctx.shadowBlur = 0;
+        const px = bx + Math.min(1, rower.watts / maxW) * bw;
+        ctx.fillStyle = '#f4d35e'; ctx.fillRect(px - 6, by - 12, 12, 64);
+        ctx.fillStyle = '#fff'; ctx.font = 'bold 22px sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText(`Hold ${g.zoneMin}W – ${g.zoneMax}W! (${Math.round(g.progress)}%)`, w / 2, by - 36);
+      },
+
+      meteor(dt) {
+        const w = canvas.width, h = canvas.height;
+        if (running) {
+          g.wave += dt * 6;
+          g.y += (g.targetY - g.y) * Math.min(1, dt * 8);
+          g.shield = rower.watts > (isHard() ? 90 : 50) ? 0.6 : Math.max(0, g.shield - dt);
+          score += Math.floor(dt * 20); valScore.textContent = score;
+          g.timer -= dt;
+          if (g.timer <= 0) { g.timer = isHard() ? 0.55 : 0.9; g.rocks.push({ x: w + 30, y: 0.15 + Math.random() * 0.72 }); }
+          for (let i = g.rocks.length - 1; i >= 0; i--) {
+            const r = g.rocks[i]; r.x -= (isHard() ? 240 : 160) * dt;
+            if (Math.hypot(110 - r.x, g.y * h - r.y * h) < 34) {
+              if (g.shield > 0) { score += 40; SFX.shield(); g.rocks.splice(i, 1); }
+              else if (!demoMode) return finishGame('Shield Down! ☄️', `Score: <strong>${score}</strong>. Row harder to power your shield!`, false);
+            } else if (r.x < -40) g.rocks.splice(i, 1);
+          }
+        }
+        draw3DPerspectiveGrid(w, h, h * 0.5, g.wave, 'rgba(155,93,229,0.28)', '#05040f', '#151038');
+        g.rocks.forEach(r => draw3DSprite('☄️', r.x, r.y * h, 36, g.wave * 0.5, '#e76f51'));
+        if (g.shield > 0) {
+          ctx.save(); ctx.strokeStyle = '#5bc0be'; ctx.lineWidth = 4;
+          ctx.shadowColor = '#5bc0be'; ctx.shadowBlur = 16;
+          ctx.beginPath(); ctx.arc(110, g.y * h, 36, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
+        }
+        draw3DSprite('🛸', 110, g.y * h, 44, (g.targetY - g.y) * 1.1, '#5bc0be');
+      },
+
+      frog(dt) {
+        const w = canvas.width, h = canvas.height;
+        if (running && rower.impulse > 0.7) {
+          g.pad += rower.watts > (isHard() ? 100 : 60) ? 2 : 1;
+          rower.impulse = 0; g.hop = 1.0; SFX.hop();
+          score = g.pad; valScore.textContent = `${g.pad}/${g.target}`;
+          if (g.pad >= g.target) return finishGame('🐸 RIBBIT! YOU WIN!', `Crossed all <strong>${g.target}</strong> lily pads!`, true);
+        }
+        g.hop = Math.max(0, g.hop - dt * 4);
+        draw3DPerspectiveGrid(w, h, h * 0.35, 0, 'rgba(91,192,190,0.22)', '#0e3c59', '#1d6f8a');
+        const startX = 60, endX = w - 60;
+        for (let i = 0; i <= g.target; i++) {
+          const lx = startX + (i / g.target) * (endX - startX);
+          draw3DShadow(lx, h * 0.65, 16, 5);
+          draw3DSprite(i === g.target ? '👑' : '🟢', lx, h * 0.63, 30, 0, i === g.target ? '#f4d35e' : null);
+        }
+        const fx = startX + (g.pad / g.target) * (endX - startX);
+        const hopH = Math.sin(g.hop * Math.PI) * 65;
+        draw3DShadow(fx, h * 0.63, 18 - hopH * 0.1, 6);
+        draw3DSprite('🐸', fx, h * 0.56 - hopH, 48 + hopH * 0.12);
+      },
+
+      dino(dt) {
+        const w = canvas.width, h = canvas.height;
+        if (running) {
+          g.wave += dt * 4;
+          g.y += (g.targetY - g.y) * Math.min(1, dt * 8);
+          const spd = (isHard() ? 200 : 140) + rower.watts * 0.9;
+          g.timer -= dt;
+          if (g.timer <= 0) { g.timer = isHard() ? 0.7 : 1.0; g.apples.push({ x: w + 30, y: 0.22 + Math.random() * 0.66 }); }
+          for (let i = g.apples.length - 1; i >= 0; i--) {
+            const a = g.apples[i]; a.x -= spd * dt;
+            if (Math.hypot(120 - a.x, g.y * h - a.y * h) < 38) {
+              score += 25; valScore.textContent = score; SFX.score(); g.apples.splice(i, 1);
+            } else if (a.x < -30) g.apples.splice(i, 1);
+          }
+          if (score >= (isHard() ? 400 : 250)) return finishGame('🦖 DINO IS FULL!', `Yum! Final Score: <strong>${score}</strong>`, true);
+        }
+        draw3DPerspectiveGrid(w, h, h * 0.2, g.wave, 'rgba(130,200,90,0.25)', '#122611', '#2d4a22');
+        g.apples.forEach(a => {
+          const depth = 0.75 + a.y * 0.45;
+          draw3DShadow(a.x, a.y * h + 16, 14 * depth, 5 * depth);
+          draw3DSprite('🍎', a.x, a.y * h, 30 * depth);
+        });
+        draw3DShadow(120, g.y * h + 22, 24, 8);
+        draw3DSprite('🦖', 120, g.y * h, 50, (g.targetY - g.y) * 0.8);
+      }
+    };
+
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
